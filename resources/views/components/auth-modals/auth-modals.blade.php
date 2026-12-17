@@ -1,5 +1,5 @@
 @guest
-    <dialog class="nav-auth-dialog" data-auth-dialog="login" aria-labelledby="nav-login-title" @if(old('_auth_modal') === 'login') data-auto-open @endif>
+    <dialog class="nav-auth-dialog" data-auth-dialog="login" aria-labelledby="nav-login-title" @if(old('_auth_modal') === 'login' || request()->query('auth') === 'login') data-auto-open @endif>
         <div class="nav-auth-card">
             <button class="nav-auth-close" type="button" data-close-auth aria-label="Close sign in dialog"><i data-lucide="x" aria-hidden="true"></i></button>
             <span class="nav-auth-mark"><img src="{{ asset('logo/localpro-mark.png') }}" alt=""></span>
@@ -63,7 +63,7 @@
         </div>
     </dialog>
 
-    <dialog class="nav-auth-dialog" data-auth-dialog="register" aria-labelledby="nav-register-title" @if(old('_auth_modal') === 'register') data-auto-open @endif>
+    <dialog class="nav-auth-dialog" data-auth-dialog="register" aria-labelledby="nav-register-title" @if(old('_auth_modal') === 'register' || request()->query('auth') === 'register') data-auto-open @endif>
         <div class="nav-auth-card nav-auth-register-card">
             <button class="nav-auth-close" type="button" data-close-auth aria-label="Close create account dialog"><i data-lucide="x" aria-hidden="true"></i></button>
             <span class="nav-auth-mark"><img src="{{ asset('logo/localpro-mark.png') }}" alt=""></span>
@@ -141,45 +141,6 @@
                 </div>
                 @error('city')<small class="nav-auth-error">{{ $message }}</small>@enderror
                 @error('role')<small class="nav-auth-error">{{ $message }}</small>@enderror
-                @php
-                    $modalServices = [
-                        'AC & Refrigeration Technician',
-                        'Appliance Repair (Fridge, TV, Washing Machine)',
-                        'Auto Electrician',
-                        'Auto Mechanic',
-                        'Barber & Men\'s Grooming',
-                        'Borehole & Water Tank Installer',
-                        'Carpenter & Woodworker',
-                        'Caterer & Cooking Service',
-                        'CCTV & Security Installer',
-                        'Cleaning & Janitorial Service',
-                        'Delivery & Dispatch Rider',
-                        'Electrician',
-                        'Event Planner & Decorator',
-                        'Fumigation & Pest Control',
-                        'Gardener & Landscaper',
-                        'Generator Repair & Maintenance',
-                        'Glazier & Aluminum Fabricator',
-                        'Hairdresser & Braider',
-                        'Laundry & Dry Cleaning',
-                        'Makeup Artist & Beauty',
-                        'Mason & Bricklayer',
-                        'Moving & Relocation Service',
-                        'Painter & Decorator',
-                        'Phone & Laptop Technician',
-                        'Photographer & Videographer',
-                        'Plumber',
-                        'POP Ceiling Installer',
-                        'Roofer & Roofing Specialist',
-                        'Solar & Inverter Installer',
-                        'Tailor & Fashion Designer',
-                        'Tiler & Tile Installer',
-                        'Welder & Metal Fabricator',
-                    ];
-                    $modalCatNames = isset($categories) && count($categories) ? $categories->pluck('name')->toArray() : [];
-                    $modalAllServices = array_values(array_unique(array_merge($modalCatNames, $modalServices)));
-                    sort($modalAllServices);
-                @endphp
                 <label data-modal-provider-fields hidden>Service you offer
                     <span class="nav-auth-input-wrap">
                         <svg class="field-icon service-field-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -188,8 +149,8 @@
                         </svg>
                         <select name="profession">
                             <option value="">Select the service you offer</option>
-                            @foreach($modalAllServices as $service)
-                                <option value="{{ $service }}" @selected(old('profession') === $service)>{{ $service }}</option>
+                            @foreach($authServiceCategories as $category)
+                                <option value="{{ $category->name }}" @selected(old('profession') === $category->name)>{{ $category->name }}</option>
                             @endforeach
                             <option value="Other" @selected(old('profession') === 'Other')>Other local service</option>
                         </select>
@@ -259,7 +220,13 @@
             <h2 id="nav-forgot-title">Reset your password</h2>
             <p class="nav-auth-intro">Enter your email and we’ll send instructions if it matches a LocalPro account.</p>
             @if(session('status') && session('open_auth_modal') === 'forgot')
-                <div class="nav-auth-status" role="status" aria-live="polite"><i data-lucide="check" aria-hidden="true"></i><span>{{ session('status') }}</span></div>
+                <div class="nav-auth-status" role="status" aria-live="polite">
+                    <i data-lucide="check" aria-hidden="true"></i>
+                    <span class="nav-auth-status-copy">
+                        <strong>{{ config('mail.default') === 'log' ? 'Reset request recorded locally' : 'Reset request received' }}</strong>
+                        <span>{{ session('status') }}</span>
+                    </span>
+                </div>
             @endif
             <form class="nav-auth-form" method="POST" action="{{ route('password.email') }}">
                 @csrf
@@ -282,6 +249,60 @@
                 <button class="button nav-auth-submit" type="submit">Send reset link <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             </form>
             <p class="nav-auth-switch"><a href="{{ route('login') }}" data-open-auth="login">Back to sign in</a></p>
+        </div>
+    </dialog>
+    @php
+        $resetEmail = request()->query('email');
+        $resetToken = request()->query('reset_token');
+        $resetUser = is_string($resetEmail) ? \App\Models\User::where('email', $resetEmail)->first() : null;
+        $resetTokenValid = $resetUser !== null
+            && is_string($resetToken)
+            && \Illuminate\Support\Facades\Password::broker()->tokenExists($resetUser, $resetToken);
+    @endphp
+    <dialog class="nav-auth-dialog" data-auth-dialog="reset" aria-labelledby="nav-reset-title" @if(request()->has('reset_token')) data-auto-open @endif>
+        <div class="nav-auth-card">
+            <button class="nav-auth-close" type="button" data-close-auth aria-label="Close reset password dialog"><i data-lucide="x" aria-hidden="true"></i></button>
+            <span class="nav-auth-mark"><img src="{{ asset('logo/localpro-mark.png') }}" alt=""></span>
+            <span class="nav-auth-eyebrow">ACCOUNT RECOVERY</span>
+            <h2 id="nav-reset-title">Set a new password</h2>
+            @if(!$resetTokenValid)
+                <div class="nav-auth-status nav-auth-status-error" role="alert">
+                    <i data-lucide="circle-alert" aria-hidden="true"></i>
+                    <span class="nav-auth-status-copy">
+                        <strong>Reset link unavailable</strong>
+                        <span>This reset link is invalid or has expired. Request a new link.</span>
+                    </span>
+                </div>
+                <a class="button nav-auth-submit" href="{{ route('password.request') }}">Request a new link</a>
+            @else
+                <p class="nav-auth-intro">Choose a strong password you have not used before.</p>
+                @if($errors->any())
+                    <div class="nav-auth-status nav-auth-status-error" role="alert">
+                        <i data-lucide="circle-alert" aria-hidden="true"></i>
+                        <span class="nav-auth-status-copy"><strong>Password not updated</strong><span>{{ $errors->first() }}</span></span>
+                    </div>
+                @endif
+                <form class="nav-auth-form" method="POST" action="{{ route('password.update') }}">
+                    @csrf
+                    <input type="hidden" name="token" value="{{ $resetToken }}">
+                    <input type="hidden" name="email" value="{{ $resetEmail }}">
+                    <div class="nav-auth-field">
+                        <label>New password
+                            <span class="nav-auth-input-wrap">
+                                <input type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters">
+                            </span>
+                        </label>
+                    </div>
+                    <div class="nav-auth-field">
+                        <label>Confirm password
+                            <span class="nav-auth-input-wrap">
+                                <input type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" placeholder="Confirm new password">
+                            </span>
+                        </label>
+                    </div>
+                    <button class="button nav-auth-submit" type="submit">Reset password <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                </form>
+            @endif
         </div>
     </dialog>
 <script>

@@ -1,16 +1,16 @@
 @extends('layouts.admin.admin')
 
-@section('title', 'Provider verification | LocalPro')
+@section('title', 'Providers | LocalPro')
 
 @section('content')
-<div class="admin-page-content">
+<div class="admin-page-content admin-provider-management">
     <div class="requests-heading">
         <div>
             <div class="eyebrow muted">TRUST & SAFETY</div>
-            <h1>Provider verification</h1>
-            <p>Review provider profiles, experience, and supporting documents before making a decision.</p>
+            <h1>Providers</h1>
+            <p>Search provider profiles, review submitted documents, and manage approval status.</p>
         </div>
-        <a class="button" href="{{ route('admin.providers.index', ['status' => 'pending']) }}">Pending review</a>
+        <a class="button" href="{{ route('admin.providers.index', ['status' => 'pending', 'search' => $search]) }}">Pending review</a>
     </div>
 
     @if(session('status'))
@@ -22,88 +22,100 @@
 
     <nav class="filter-tabs" aria-label="Filter providers by verification status">
         @foreach(['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'All providers'] as $key => $label)
-            <a class="{{ $status === $key ? 'selected' : '' }}" href="{{ route('admin.providers.index', ['status' => $key]) }}">{{ $label }}</a>
+            <a class="{{ $status === $key ? 'selected' : '' }}" href="{{ route('admin.providers.index', ['status' => $key, 'search' => $search]) }}">{{ $label }}</a>
         @endforeach
     </nav>
 
-    <div class="admin-provider-list admin-provider-review-list">
+    <form class="admin-provider-search" method="GET" action="{{ route('admin.providers.index') }}">
+        <input type="hidden" name="status" value="{{ $status }}">
+        <label class="sr-only" for="provider-search">Search providers</label>
+        <input
+            id="provider-search"
+            type="search"
+            name="search"
+            value="{{ $search }}"
+            maxlength="100"
+            placeholder="Search name, email, profession, or location"
+        >
+        <button class="button" type="submit">Search</button>
+        @if($search !== '')
+            <a class="button button-secondary" href="{{ route('admin.providers.index', ['status' => $status]) }}">Clear</a>
+        @endif
+    </form>
+
+    <div class="admin-table-wrap">
+        <table class="admin-table admin-provider-review-table">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Provider</th>
+                    <th scope="col">Profession</th>
+                    <th scope="col">Location</th>
+                    <th scope="col">Documents</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
         @forelse($providers as $provider)
-            <article class="admin-provider-card admin-provider-review-card">
-                <div class="profile-avatar" aria-hidden="true">{{ mb_substr($provider->user->name, 0, 1) }}</div>
-                <div class="admin-provider-info admin-provider-review-info">
-                    <header class="admin-provider-review-heading">
-                        <div>
-                            <strong>{{ $provider->user->name }}</strong>
-                            <span>{{ $provider->profession }} · {{ $provider->city }}, {{ $provider->region ?: 'Volta Region' }}</span>
-                        </div>
-                        <span class="status-pill status-{{ $provider->verification_status }}">{{ ucfirst($provider->verification_status) }}</span>
-                    </header>
-
-                    <section class="admin-provider-review-section" aria-label="Provider details">
-                        <h2>Provider details</h2>
-                        <div class="admin-provider-review-facts">
-                            <p><strong>Email</strong><span>{{ $provider->user->email }}</span></p>
-                            <p><strong>Phone</strong><span>{{ $provider->user->phone ?: 'Not provided' }}</span></p>
-                            <p><strong>Years of experience</strong><span>{{ $provider->years_experience !== null ? $provider->years_experience : 'Not provided' }}</span></p>
-                            <p><strong>Areas served</strong><span>{{ $provider->service_area ?: 'Not provided' }}</span></p>
-                        </div>
-                        <div class="admin-provider-review-description">
-                            <h3>About their work</h3>
-                            <p>{{ $provider->bio ?: 'No professional description provided.' }}</p>
-                        </div>
-                        <div class="admin-provider-review-description">
-                            <h3>Experience and service history</h3>
-                            <p>{{ $provider->experience_summary ?: 'No experience summary provided.' }}</p>
-                        </div>
-                    </section>
-
-                    <section class="admin-provider-review-section" aria-label="Submitted verification documents">
-                        <h2>Submitted documents <span>{{ $provider->verifications->count() }}</span></h2>
-                        @if($provider->verifications->isNotEmpty())
-                            <ul class="admin-provider-document-list">
-                                @foreach($provider->verifications as $document)
-                                    <li>
-                                        <div>
-                                            <strong>{{ ucwords(str_replace('_', ' ', $document->document_type)) }}</strong>
-                                            <small>Submitted {{ $document->created_at->format('M j, Y') }}</small>
-                                        </div>
-                                        <span class="status-pill status-{{ str_replace('_', '-', $document->status) }}">{{ ucfirst($document->status) }}</span>
-                                        <a class="admin-provider-document-download" href="{{ route('admin.verification.download', $document) }}">Download</a>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        @else
-                            <p class="admin-provider-no-documents">No supporting documents submitted yet.</p>
-                        @endif
-                    </section>
-                </div>
-
-                @if(in_array($provider->verification_status, ['pending', 'rejected'], true))
-                    <form method="POST" action="{{ route('admin.providers.update', $provider) }}">
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="verification_status" value="approved">
-                        <button class="button" type="submit">{{ __('ui.approve') }}</button>
-                    </form>
-                @endif
-                @if(in_array($provider->verification_status, ['pending', 'approved'], true))
-                    <form method="POST" action="{{ route('admin.providers.update', $provider) }}">
-                        @csrf
-                        @method('PATCH')
-                        <input type="hidden" name="verification_status" value="rejected">
-                        <button class="button button-secondary" type="submit">Reject</button>
-                    </form>
-                @endif
-            </article>
+            @php($providerName = $provider->user->name ?? 'Deleted account')
+                    <tr>
+                        <td class="admin-provider-row-number">{{ $providers->firstItem() + $loop->index }}</td>
+                        <td>
+                            <strong>{{ $providerName }}</strong>
+                            <small>{{ $provider->user->email ?? 'Not available' }}</small>
+                        </td>
+                        <td>{{ $provider->profession }}</td>
+                        <td>{{ $provider->city }}{{ $provider->region ? ', '.$provider->region : '' }}</td>
+                        <td>{{ $provider->verifications_count }}</td>
+                        <td><span class="status-pill status-{{ $provider->verification_status }}">{{ ucfirst($provider->verification_status) }}</span></td>
+                        <td>
+                            <div class="admin-provider-review-actions">
+                                <button class="button button-secondary" type="button" data-open-provider-dialog="view-{{ $provider->id }}">View</button>
+                                @if($provider->user && in_array($provider->verification_status, ['pending', 'rejected'], true))
+                                    <form method="POST" action="{{ route('admin.providers.update', $provider) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="verification_status" value="approved">
+                                        <button class="button" type="submit">{{ __('ui.approve') }}</button>
+                                    </form>
+                                @endif
+                                @if($provider->user && in_array($provider->verification_status, ['pending', 'approved'], true))
+                                    <form method="POST" action="{{ route('admin.providers.update', $provider) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <input type="hidden" name="verification_status" value="rejected">
+                                        <button class="button button-secondary provider-decline-button" type="submit">Decline</button>
+                                    </form>
+                                @endif
+                                @if($provider->user)
+                                    <form method="POST" action="{{ route('admin.users.toggle', $provider->user) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button class="button button-secondary provider-deactivate-button" type="submit" title="Deactivate this provider account without deleting its records">
+                                            {{ $provider->user->is_active ? 'Deactivate' : 'Restore' }}
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="admin-provider-unlinked-note" role="note">No linked account; account actions unavailable</span>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
         @empty
-            <section class="requests-empty">
-                <span class="empty-icon">✓</span>
-                <h2>No {{ $status === 'all' ? 'providers' : $status.' providers' }} to show</h2>
-                <p>Provider accounts will appear here when they register.</p>
-            </section>
+                    <tr>
+                        <td colspan="7" class="admin-empty">
+                            {{ $search !== '' ? 'No providers match your search.' : 'No '.($status === 'all' ? 'providers' : $status.' providers').' to show.' }}
+                        </td>
+                    </tr>
         @endforelse
+            </tbody>
+        </table>
     </div>
 
-    <div class="pagination">{{ $providers->links() }}</div>
+    {{ $providers->links('vendor.pagination.admin-list') }}
+    @foreach($providers as $provider)
+        @include('admin.providers.index.modals.view', ['provider' => $provider])
+    @endforeach
 </div>
 @endsection

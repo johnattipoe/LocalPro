@@ -25,9 +25,9 @@
 
         <nav class="site-footer-column" aria-label="For LocalPro members">
             <h2><i data-lucide="users-round" aria-hidden="true"></i> {{ __('ui.join_community') }}</h2>
-            <a href="{{ route('register') }}"><i data-lucide="user-round" aria-hidden="true"></i> Create a customer account</a>
-            <a href="{{ route('providers.register') }}"><i data-lucide="briefcase-business" aria-hidden="true"></i> Become a professional</a>
-            <a href="{{ route('login') }}"><i data-lucide="log-in" aria-hidden="true"></i> {{ __('ui.log_in') }} to LocalPro</a>
+            <a href="{{ route('register') }}" data-open-auth="register" data-auth-role="customer"><i data-lucide="user-round" aria-hidden="true"></i> Create a customer account</a>
+            <a href="{{ route('providers.register') }}" data-open-auth="register" data-auth-role="provider"><i data-lucide="briefcase-business" aria-hidden="true"></i> Become a professional</a>
+            <a href="{{ route('login') }}" data-open-auth="login"><i data-lucide="log-in" aria-hidden="true"></i> {{ __('ui.log_in') }} to LocalPro</a>
         </nav>
 
         <nav class="site-footer-column" aria-label="Help and policies">

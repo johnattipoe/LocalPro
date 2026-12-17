@@ -20,7 +20,7 @@ class SupportController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:255'],
-            'topic' => ['required', 'in:account,provider_verification,booking,dispute,payment,safety,other'],
+            'topic' => ['required', 'in:account,provider_verification,booking,dispute,payment,safety,system_feedback,other'],
             'service_request_id' => ['nullable', 'integer', 'exists:service_requests,id'],
             'message' => ['required', 'string', 'min:20', 'max:5000'],
         ]);
@@ -69,7 +69,7 @@ class SupportController extends Controller
             $this->notifications->send(
                 $admin,
                 'New support case #' . $ticket->id,
-                $ticket->topic . ' case submitted by ' . $ticket->name . '.'
+                ucfirst(str_replace('_', ' ', $ticket->topic)) . ' case submitted by ' . $ticket->name . '.'
             );
         });
 

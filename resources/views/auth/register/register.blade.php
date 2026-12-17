@@ -118,45 +118,6 @@
                             </select>
                         </div>
                     </div>
-                    @php
-                        $defaultServices = [
-                            'AC & Refrigeration Technician',
-                            'Appliance Repair (Fridge, TV, Washing Machine)',
-                            'Auto Electrician',
-                            'Auto Mechanic',
-                            'Barber & Men\'s Grooming',
-                            'Borehole & Water Tank Installer',
-                            'Carpenter & Woodworker',
-                            'Caterer & Cooking Service',
-                            'CCTV & Security Installer',
-                            'Cleaning & Janitorial Service',
-                            'Delivery & Dispatch Rider',
-                            'Electrician',
-                            'Event Planner & Decorator',
-                            'Fumigation & Pest Control',
-                            'Gardener & Landscaper',
-                            'Generator Repair & Maintenance',
-                            'Glazier & Aluminum Fabricator',
-                            'Hairdresser & Braider',
-                            'Laundry & Dry Cleaning',
-                            'Makeup Artist & Beauty',
-                            'Mason & Bricklayer',
-                            'Moving & Relocation Service',
-                            'Painter & Decorator',
-                            'Phone & Laptop Technician',
-                            'Photographer & Videographer',
-                            'Plumber',
-                            'POP Ceiling Installer',
-                            'Roofer & Roofing Specialist',
-                            'Solar & Inverter Installer',
-                            'Tailor & Fashion Designer',
-                            'Tiler & Tile Installer',
-                            'Welder & Metal Fabricator',
-                        ];
-                        $categoryNames = isset($categories) && count($categories) ? $categories->pluck('name')->toArray() : [];
-                        $allServices = array_values(array_unique(array_merge($categoryNames, $defaultServices)));
-                        sort($allServices);
-                    @endphp
                     <div class="register-field register-field-full" data-provider-fields>
                         <label for="profession">Service you offer</label>
                         <div class="register-input register-select register-input-service">
@@ -166,8 +127,8 @@
                             </svg>
                             <select id="profession" name="profession">
                                 <option value="">Select the service you offer</option>
-                                @foreach($allServices as $service)
-                                    <option value="{{ $service }}" @selected(old('profession') === $service)>{{ $service }}</option>
+                                @foreach($categories as $category)
+                                    <option value="{{ $category->name }}" @selected(old('profession') === $category->name)>{{ $category->name }}</option>
                                 @endforeach
                                 <option value="Other" @selected(old('profession') === 'Other')>Other local service</option>
                             </select>

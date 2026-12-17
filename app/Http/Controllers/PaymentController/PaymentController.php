@@ -101,6 +101,14 @@ class PaymentController extends Controller
         return redirect()->route('customer.payments.index')->with('status', 'Your payment was confirmed.');
     }
 
+    public function mobileCallback(Request $request)
+    {
+        $reference = $request->query('reference');
+        abort_unless(is_string($reference) && Payment::where('provider_reference', $reference)->exists(), 404);
+
+        return redirect()->away('localpro://payment-result?reference=' . rawurlencode($reference));
+    }
+
     public function webhook(Request $request)
     {
         $secret = config('services.paystack.secret_key');

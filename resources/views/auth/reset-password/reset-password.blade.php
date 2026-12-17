@@ -51,7 +51,9 @@
                     <input type="hidden" name="token" value="{{ $token }}">
                     <input type="hidden" name="email" value="{{ old('email', $email) }}">
 
-                    @if($errors->any())
+                    @if(!$tokenValid)
+                        <div class="reset-form-error" role="alert"><i data-lucide="circle-alert" aria-hidden="true"></i><span>This reset link is invalid or has expired. Request a new reset link.</span></div>
+                    @elseif($errors->any())
                         <div class="reset-form-error" role="alert"><i data-lucide="circle-alert" aria-hidden="true"></i><span>{{ $errors->first() }}</span></div>
                     @endif
 
@@ -64,7 +66,7 @@
                                 <circle cx="12" cy="15" r="1.5" fill="#FBBC05"/>
                                 <path d="M12 16.5V19" stroke="#FBBC05" stroke-width="1.8" stroke-linecap="round"/>
                             </svg>
-                            <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Enter your new password" aria-describedby="password-hint">
+                            <input id="password" type="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Enter your new password" aria-describedby="password-hint" @disabled(!$tokenValid)>
                             <button class="reset-password-toggle password-toggle-btn" type="button" data-password-toggle="password" aria-label="Show new password" aria-pressed="false">
                                 <svg class="password-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path class="eye-open" d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
@@ -85,7 +87,7 @@
                                 <circle cx="12" cy="15" r="1.5" fill="#FBBC05"/>
                                 <path d="M12 16.5V19" stroke="#FBBC05" stroke-width="1.8" stroke-linecap="round"/>
                             </svg>
-                            <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" placeholder="Confirm your new password">
+                            <input id="password_confirmation" type="password" name="password_confirmation" required minlength="8" autocomplete="new-password" placeholder="Confirm your new password" @disabled(!$tokenValid)>
                             <button class="reset-password-toggle password-toggle-btn" type="button" data-password-toggle="password_confirmation" aria-label="Show confirmed password" aria-pressed="false">
                                 <svg class="password-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path class="eye-open" d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
@@ -96,7 +98,7 @@
                         </div>
                     </div>
 
-                    <button class="reset-password-submit" type="submit">{{ __('ui.reset_password') }} <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                    <button class="reset-password-submit" type="submit" @disabled(!$tokenValid)>{{ __('ui.reset_password') }} <i data-lucide="arrow-right" aria-hidden="true"></i></button>
                 </form>
 
                 <a class="reset-back-to-login" href="{{ route('login') }}"><i data-lucide="arrow-left" aria-hidden="true"></i> Back to login</a>

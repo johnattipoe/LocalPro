@@ -3,9 +3,12 @@
 namespace App\Console\Commands;
 
 use App\Models\Booking;
+use App\Notifications\BookingReminderEmailNotification\BookingReminderEmailNotification;
 use App\Services\NotificationService\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class SendBookingReminders extends Command
 {
@@ -24,10 +27,11 @@ class SendBookingReminders extends Command
         $from = Carbon::now()->addHours($hours);
         $to = $from->copy()->addHour();
 
-        $bookings = Booking::with(['customer', 'provider.user', 'serviceRequest.category'])
+        $bookings = Booking::with(['customer', 'provider.user', 'serviceRequest.category', 'serviceRequest.provider.user'])
             ->where('scheduled_at', '>=', $from)
             ->where('scheduled_at', '<=', $to)
             ->where('status', 'accepted')
+            ->whereHas('serviceRequest')
             ->whereNull('reminder_sent_at')
             ->get();
 
@@ -38,6 +42,14 @@ class SendBookingReminders extends Command
                 'Upcoming booking reminder',
                 'You have a booking for '.($booking->serviceRequest?->category?->name ?? 'a service').' on '.$booking->scheduled_at->format('M j, Y · g:i A').'.'
             );
+
+            foreach ([$booking->customer, $booking->provider->user] as $recipient) {
+                try {
+                    Notification::send($recipient, new BookingReminderEmailNotification($booking));
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
+            }
 
             $booking->update(['reminder_sent_at' => Carbon::now()]);
             $count++;

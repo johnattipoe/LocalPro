@@ -19,8 +19,7 @@
             <span class="admin-nav-label">{{ __('ui.workspace') }}</span>
             <a @class(['is-active' => request()->routeIs('admin.dashboard')]) href="{{ route('admin.dashboard') }}"><span><i data-lucide="home" aria-hidden="true"></i></span>{{ __('ui.dashboard') }}</a>
             <a @class(['is-active' => request()->routeIs('admin.users.*')]) href="{{ route('admin.users.index') }}"><span><i data-lucide="users-round" aria-hidden="true"></i></span>{{ __('ui.users') }}</a>
-            <a @class(['is-active' => request()->routeIs('admin.providers.index') && request('status') !== 'pending']) href="{{ route('admin.providers.index', ['status' => 'all']) }}"><span><i data-lucide="briefcase-business" aria-hidden="true"></i></span>{{ __('ui.providers') }}</a>
-            <a @class(['is-active' => request()->routeIs('admin.providers.*') && request('status') === 'pending']) href="{{ route('admin.providers.index', ['status' => 'pending']) }}"><span><i data-lucide="shield-check" aria-hidden="true"></i></span>{{ __('ui.verification') }} @if(($adminPendingCount ?? 0) > 0)<b class="admin-nav-count">{{ $adminPendingCount }}</b>@endif</a>
+            <a @class(['is-active' => request()->routeIs('admin.providers.index')]) href="{{ route('admin.providers.index', ['status' => 'all']) }}"><span><i data-lucide="briefcase-business" aria-hidden="true"></i></span>{{ __('ui.providers') }} @if(($adminPendingCount ?? 0) > 0)<b class="admin-nav-count">{{ $adminPendingCount }}</b>@endif</a>
             <a @class(['is-active' => request()->routeIs('admin.categories.*')]) href="{{ route('admin.categories.index') }}"><span><i data-lucide="tag" aria-hidden="true"></i></span>{{ __('ui.service_categories') }}</a>
             <a @class(['is-active' => request()->routeIs('admin.bookings.*')]) href="{{ route('admin.bookings.index') }}"><span><i data-lucide="calendar-days" aria-hidden="true"></i></span>{{ __('ui.bookings') }}</a>
             <a @class(['is-active' => request()->routeIs('admin.payments.*')]) href="{{ route('admin.payments.index') }}"><span><i data-lucide="credit-card" aria-hidden="true"></i></span>{{ __('ui.payments') }}</a>
@@ -30,6 +29,7 @@
             <a @class(['is-active' => request()->routeIs('admin.analytics.*')]) href="{{ route('admin.analytics.index') }}"><span><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i></span>{{ __('ui.reports') }}</a>
             <a @class(['is-active' => request()->routeIs('admin.support.*')]) href="{{ route('admin.support.index') }}"><span><i data-lucide="life-buoy" aria-hidden="true"></i></span>{{ __('ui.disputes') }} @if(($adminOpenTicketsCount ?? 0) > 0)<b class="admin-nav-count">{{ min(99, $adminOpenTicketsCount) }}</b>@endif</a>
             <span class="admin-nav-label admin-nav-label-spaced">{{ __('ui.settings') }}</span>
+            <a @class(['is-active' => request()->routeIs('admin.profile.*')]) href="{{ route('admin.profile.edit') }}"><span><i data-lucide="user-round" aria-hidden="true"></i></span>{{ __('ui.profile') }}</a>
             <a @class(['is-active' => request()->routeIs('admin.settings.*')]) href="{{ route('admin.settings.index') }}"><span><i data-lucide="settings" aria-hidden="true"></i></span>{{ __('ui.settings') }}</a>
         </nav>
         <div class="admin-sidebar-bottom">
@@ -51,7 +51,7 @@
                 <a class="admin-bell" href="{{ route('notifications.index') }}" aria-label="Open notifications"><span><i data-lucide="bell" aria-hidden="true"></i></span>@if(($adminUnreadCount ?? 0) > 0)<i>{{ min(99, $adminUnreadCount) }}</i>@endif</a>
                 <details class="admin-account-menu">
                     <summary class="admin-account-trigger" aria-label="Administrator account menu for {{ auth()->user()->name }}"><span class="admin-user-avatar">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span><span class="admin-user-name"><strong>{{ auth()->user()->name }}</strong><small>{{ __('ui.administrator') }}</small></span><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
-                    <div class="admin-account-dropdown"><strong>{{ auth()->user()->name }}</strong><small>Administrator account</small><a href="{{ route('admin.dashboard') }}">{{ __('ui.dashboard') }}</a><a href="{{ route('admin.settings.index') }}">{{ __('ui.settings') }}</a><a href="{{ route('admin.users.index') }}">Manage users</a><a href="{{ route('admin.support.index') }}">Support inbox</a><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit"><i data-lucide="log-out" aria-hidden="true"></i> {{ __('ui.log_out') }}</button></form></div>
+                    <div class="admin-account-dropdown"><strong>{{ auth()->user()->name }}</strong><small>Administrator account</small><a href="{{ route('admin.dashboard') }}">{{ __('ui.dashboard') }}</a><a href="{{ route('admin.profile.edit') }}">{{ __('ui.my_profile') }}</a><a href="{{ route('admin.settings.index') }}">{{ __('ui.settings') }}</a><a href="{{ route('admin.users.index') }}">Manage users</a><a href="{{ route('admin.support.index') }}">Support inbox</a><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit"><i data-lucide="log-out" aria-hidden="true"></i> {{ __('ui.log_out') }}</button></form></div>
                 </details>
             </div>
         </header>

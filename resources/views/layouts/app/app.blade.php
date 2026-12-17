@@ -9,6 +9,9 @@
     @vite(['resources/css/app.css', 'resources/ts/app/app.ts'])
 </head>
 <body class="public-site">
+    @if(session('auth_success'))
+        @include('components.success-toast.success-toast', ['title' => 'Welcome to LocalPro', 'message' => session('auth_success')])
+    @endif
     @yield('content')
 </body>
 </html>

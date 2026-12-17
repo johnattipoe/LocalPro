@@ -1,6 +1,8 @@
 import '../../js/bootstrap/bootstrap';
 import '../../css/provider-card.css';
 import '../../css/home-provider-heading.css';
+import '../../css/admin-category-modals.css';
+import '../../css/admin-user-management.css';
 import * as AOS from 'aos';
 // @ts-ignore TypeScript does not have declarations for this CSS side-effect import.
 import 'aos/dist/aos.css';
@@ -118,12 +120,42 @@ const authDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('[da
 const authDialogFor = (name: string): HTMLDialogElement | undefined =>
     authDialogs.find((dialog) => dialog.dataset.authDialog === name);
 
-const openAuthDialog = (name: string): void => {
+const modalRoleSelect = document.querySelector<HTMLSelectElement>('[data-modal-account-role]');
+const modalProviderFields = document.querySelector<HTMLElement>('[data-modal-provider-fields]');
+const modalProfessionInput = modalProviderFields?.querySelector<HTMLInputElement | HTMLSelectElement>('input[name="profession"], select[name="profession"]');
+const syncModalProviderFields = (): void => {
+    if (!modalRoleSelect || !modalProviderFields || !modalProfessionInput) return;
+    const providerSelected = modalRoleSelect.value === 'provider';
+    modalProviderFields.hidden = !providerSelected;
+    modalProfessionInput.required = providerSelected;
+    modalProfessionInput.disabled = !providerSelected;
+};
+const syncModalSocialLinks = (): void => {
+    if (!modalRoleSelect) return;
+    document.querySelectorAll<HTMLAnchorElement>('[data-google-signin], [data-facebook-signin]').forEach((link) => {
+        const url = new URL(link.href);
+        url.searchParams.set('role', modalRoleSelect.value);
+        link.href = url.toString();
+    });
+};
+
+modalRoleSelect?.addEventListener('change', () => {
+    syncModalProviderFields();
+    syncModalSocialLinks();
+});
+syncModalProviderFields();
+syncModalSocialLinks();
+
+const openAuthDialog = (name: string, role?: string): void => {
     authDialogs.forEach((dialog) => {
         if (dialog.open) dialog.close();
     });
     const dialog = authDialogFor(name);
     if (!dialog) return;
+    if (name === 'register' && role && modalRoleSelect && Array.from(modalRoleSelect.options).some((option) => option.value === role)) {
+        modalRoleSelect.value = role;
+        modalRoleSelect.dispatchEvent(new Event('change'));
+    }
     dialog.showModal();
     dialog.querySelector<HTMLElement>('input:not([type="hidden"]), select')?.focus({ preventScroll: true });
 };
@@ -133,7 +165,7 @@ document.querySelectorAll<HTMLAnchorElement>('[data-open-auth]').forEach((link) 
         const dialogName = link.dataset.openAuth;
         if (!dialogName || !authDialogFor(dialogName)) return;
         event.preventDefault();
-        openAuthDialog(dialogName);
+        openAuthDialog(dialogName, link.dataset.authRole);
     });
 });
 
@@ -148,18 +180,84 @@ authDialogs.forEach((dialog) => {
     if (dialog.hasAttribute('data-auto-open')) dialog.showModal();
 });
 
-const modalRoleSelect = document.querySelector<HTMLSelectElement>('[data-modal-account-role]');
-const modalProviderFields = document.querySelector<HTMLElement>('[data-modal-provider-fields]');
-const modalProfessionInput = modalProviderFields?.querySelector<HTMLInputElement | HTMLSelectElement>('input[name="profession"], select[name="profession"]');
-const syncModalProviderFields = (): void => {
-    if (!modalRoleSelect || !modalProviderFields || !modalProfessionInput) return;
-    const providerSelected = modalRoleSelect.value === 'provider';
-    modalProviderFields.hidden = !providerSelected;
-    modalProfessionInput.required = providerSelected;
-    modalProfessionInput.disabled = !providerSelected;
-};
-modalRoleSelect?.addEventListener('change', syncModalProviderFields);
-syncModalProviderFields();
+const categoryDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('[data-category-dialog]'));
+const categoryDialogFor = (name: string): HTMLDialogElement | undefined =>
+    categoryDialogs.find((dialog) => dialog.dataset.categoryDialog === name);
+
+document.querySelectorAll<HTMLButtonElement>('[data-open-category-dialog]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const dialog = categoryDialogFor(button.dataset.openCategoryDialog ?? '');
+        if (!dialog) return;
+        categoryDialogs.forEach((openDialog) => {
+            if (openDialog.open) openDialog.close();
+        });
+        dialog.showModal();
+        dialog.querySelector<HTMLElement>('input:not([type="hidden"]), button')?.focus({ preventScroll: true });
+    });
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-close-category-dialog]').forEach((button) => {
+    button.addEventListener('click', () => button.closest<HTMLDialogElement>('[data-category-dialog]')?.close());
+});
+
+categoryDialogs.forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+    if (dialog.hasAttribute('data-auto-open')) dialog.showModal();
+});
+
+const providerDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('[data-provider-dialog]'));
+const providerDialogFor = (name: string): HTMLDialogElement | undefined =>
+    providerDialogs.find((dialog) => dialog.dataset.providerDialog === name);
+
+document.querySelectorAll<HTMLButtonElement>('[data-open-provider-dialog]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const dialog = providerDialogFor(button.dataset.openProviderDialog ?? '');
+        if (!dialog) return;
+        providerDialogs.forEach((openDialog) => {
+            if (openDialog.open) openDialog.close();
+        });
+        dialog.showModal();
+        dialog.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    });
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-close-provider-dialog]').forEach((button) => {
+    button.addEventListener('click', () => button.closest<HTMLDialogElement>('[data-provider-dialog]')?.close());
+});
+
+providerDialogs.forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+});
+
+const userDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>('[data-user-dialog]'));
+const userDialogFor = (name: string): HTMLDialogElement | undefined =>
+    userDialogs.find((dialog) => dialog.dataset.userDialog === name);
+
+document.querySelectorAll<HTMLButtonElement>('[data-open-user-dialog]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const dialog = userDialogFor(button.dataset.openUserDialog ?? '');
+        if (!dialog) return;
+        userDialogs.forEach((openDialog) => {
+            if (openDialog.open) openDialog.close();
+        });
+        dialog.showModal();
+        dialog.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+    });
+});
+
+document.querySelectorAll<HTMLButtonElement>('[data-close-user-dialog]').forEach((button) => {
+    button.addEventListener('click', () => button.closest<HTMLDialogElement>('[data-user-dialog]')?.close());
+});
+
+userDialogs.forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+});
 
 function dismissSuccessToast(): void {
     if (!successToast) return;

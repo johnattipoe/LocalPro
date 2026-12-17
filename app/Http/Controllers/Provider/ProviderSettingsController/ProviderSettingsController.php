@@ -33,4 +33,21 @@ class ProviderSettingsController extends Controller
 
         return back()->with('status', 'Your account settings have been updated.');
     }
+
+    /**
+     * Update the authenticated provider's password.
+     */
+    public function updatePassword(Request $request)
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'string', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password'],
+        ]);
+
+        $request->user()->forceFill([
+            'password' => Hash::make($data['password']),
+        ])->save();
+
+        return back()->with('password_status', 'Your password has been updated.');
+    }
 }

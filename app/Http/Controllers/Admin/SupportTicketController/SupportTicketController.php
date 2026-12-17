@@ -4,18 +4,28 @@ namespace App\Http\Controllers\Admin\SupportTicketController;
 
 use App\Http\Controllers\Controller\Controller;
 use App\Models\SupportTicket;
+use App\Notifications\SupportTicketUpdateEmailNotification\SupportTicketUpdateEmailNotification;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class SupportTicketController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $tickets = SupportTicket::with(['user', 'serviceRequest'])
-            ->latest()
-            ->paginate(20);
+        $showSystemFeedback = $request->query('topic') === 'system_feedback';
+        $feedbackCount = SupportTicket::where('topic', 'system_feedback')->count();
+        $openFeedbackCount = SupportTicket::where('topic', 'system_feedback')
+            ->whereIn('status', ['open', 'in_progress'])
+            ->count();
 
-        return view('admin.support.index', compact('tickets'));
+        $tickets = SupportTicket::with(['user', 'serviceRequest'])
+            ->when($showSystemFeedback, fn ($query) => $query->where('topic', 'system_feedback'))
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.support.index', compact('tickets', 'showSystemFeedback', 'feedbackCount', 'openFeedbackCount'));
     }
 
     public function update(Request $request, SupportTicket $ticket)
@@ -30,19 +40,22 @@ class SupportTicketController extends Controller
             'resolved_at' => $data['status'] === 'resolved' ? now() : null,
         ]));
 
-        if (filled($data['admin_response']) && (! $wasAnswered || $ticket->wasChanged('admin_response'))) {
-            $supportEmail = config('mail.from.address');
+        $statusChanged = $ticket->wasChanged('status');
+        $responseChanged = filled($data['admin_response'])
+            && (! $wasAnswered || $ticket->wasChanged('admin_response'));
+
+        if ($statusChanged || $responseChanged) {
             try {
-                Mail::raw($data['admin_response'], function ($message) use ($ticket, $supportEmail) {
-                    $message->to($ticket->email)
-                        ->subject('LocalPro Support: ' . $ticket->topic);
-                    if ($supportEmail) {
-                        $message->replyTo($supportEmail, config('mail.from.name'));
-                    }
-                });
-            } catch (\Throwable $exception) {
+                Notification::route('mail', $ticket->email)->notify(
+                    new SupportTicketUpdateEmailNotification(
+                        $ticket->topic,
+                        $ticket->status,
+                        $ticket->admin_response
+                    )
+                );
+            } catch (Throwable $exception) {
                 report($exception);
-                return back()->with('status', 'Ticket updated. Email delivery is not configured, so the response was saved but not emailed.');
+                return back()->with('status', 'Ticket updated. Email delivery failed, so the update was saved but not emailed.');
             }
         }
 

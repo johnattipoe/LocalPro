@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminDashboardController\AdminDashboardController;
+use App\Http\Controllers\Admin\AdminProfileController\AdminProfileController;
 use App\Http\Controllers\Admin\AdminSettingsController\AdminSettingsController;
 use App\Http\Controllers\Admin\BookingManagementController\BookingManagementController;
 use App\Http\Controllers\Admin\CategoryController\CategoryController;
@@ -90,6 +91,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1')->name('password.update');
 });
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+Route::get('/payments/mobile-return', [PaymentController::class, 'mobileCallback'])->name('mobile.payments.callback');
 Route::middleware('auth')->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/push/subscribe', [PushController::class, 'subscribe'])->name('notifications.push.subscribe');
@@ -108,6 +110,7 @@ Route::middleware(['auth', 'customer'])->prefix('customer')->name('customer.')->
     Route::get('/dashboard', [CustomerDashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [CustomerProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [CustomerProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [CustomerProfileController::class, 'updatePassword'])->name('profile.password');
     Route::get('/payments', [PaymentController::class, 'index'])->name('payments.index');
     Route::post('/requests/{serviceRequest}/pay', [PaymentController::class, 'checkout'])->name('payments.initialize');
     Route::get('/payments/paystack/return', [PaymentController::class, 'callback'])->name('payments.callback');
@@ -138,6 +141,7 @@ Route::middleware(['auth', 'provider'])->prefix('provider')->name('provider.')->
     Route::put('/profile', [ProviderProfileController::class, 'update'])->name('profile.update');
     Route::get('/settings', [ProviderSettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/settings', [ProviderSettingsController::class, 'update'])->name('settings.update');
+    Route::put('/settings/password', [ProviderSettingsController::class, 'updatePassword'])->name('settings.password');
     Route::get('/availability', [ProviderAvailabilityController::class, 'edit'])->name('availability.edit');
     Route::put('/availability', [ProviderAvailabilityController::class, 'update'])->name('availability.update');
     Route::get('/verification', [ProviderVerificationController::class, 'index'])->name('verification.index');
@@ -157,6 +161,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('/users/{user}', [UserManagementController::class, 'toggle'])->name('users.toggle');
     Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::post('/categories', [CategoryController::class, 'store'])->name('categories.store');
+    Route::put('/categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
     Route::patch('/categories/{category}', [CategoryController::class, 'toggle'])->name('categories.toggle');
     Route::get('/bookings', [BookingManagementController::class, 'index'])->name('bookings.index');
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
@@ -167,5 +173,8 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::patch('/payouts/{payout}', [PayoutManagementController::class, 'update'])->name('payouts.update');
     Route::get('/support', [SupportTicketController::class, 'index'])->name('support.index');
     Route::patch('/support/{ticket}', [SupportTicketController::class, 'update'])->name('support.update');
+    Route::get('/profile', [AdminProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [AdminProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [AdminProfileController::class, 'updatePassword'])->name('profile.password');
     Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
 });

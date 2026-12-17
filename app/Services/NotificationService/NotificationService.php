@@ -9,12 +9,13 @@ class NotificationService
 {
     public function __construct(private SmsService $sms, private PushService $push) {}
 
-    public function send(User $recipient, string $title, string $body, array $channels = ['in_app']): Notification
+    public function send(User $recipient, string $title, string $body, array $channels = ['in_app', 'push'], array $pushData = []): Notification
     {
         $notification = Notification::create([
             'user_id' => $recipient->id,
             'title' => $title,
             'body' => $body,
+            'data' => $pushData,
         ]);
 
         if (in_array('sms', $channels, true) && $recipient->sms_notifications_enabled && $recipient->phone) {
@@ -22,7 +23,7 @@ class NotificationService
         }
 
         if (in_array('push', $channels, true)) {
-            $this->push->send($title, $body, $recipient->id);
+            $this->push->send($title, $body, $recipient->id, $pushData);
         }
 
         return $notification;

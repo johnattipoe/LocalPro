@@ -12,7 +12,7 @@
             @include('components.navbar.account-menu')
         @else
             <a class="login-link" href="{{ route('login') }}" data-open-auth="login">{{ __('ui.log_in') }}</a>
-            <a class="button button-small" href="{{ route('register') }}" data-open-auth="register">{{ __('ui.create_account') }}</a>
+            <a class="button button-small" href="{{ route('register') }}" data-open-auth="register">{{ __('ui.sign_up') }}</a>
         @endauth
     </div>
 </header>

@@ -10,11 +10,22 @@ class UserManagementController extends Controller
 {
     public function index(Request $request)
     {
-        $users = User::with('providerProfile')->when($request->filled('q'), function ($query) use ($request) {
-            $term = '%' . $request->query('q') . '%';
-            $query->where(fn ($q) => $q->where('name','like',$term)->orWhere('email','like',$term));
-        })->orderBy('name')->paginate(20)->withQueryString();
-        return view('admin.users.index', compact('users'));
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+        $search = trim($validated['q'] ?? '');
+
+        $users = User::with('providerProfile')
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(fn ($query) => $query->where('name', 'like', $term)
+                    ->orWhere('email', 'like', $term));
+            })
+            ->orderBy('name')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.users.index', compact('users', 'search'));
     }
 
     public function toggle(Request $request, User $user)

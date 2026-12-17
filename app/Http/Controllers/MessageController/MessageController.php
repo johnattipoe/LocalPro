@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller\Controller;
 use App\Events\MessageSent\MessageSent as MessageSentEvent;
 use App\Models\Message;
 use App\Models\ServiceRequest;
+use App\Notifications\NewMessageEmailNotification\NewMessageEmailNotification;
 use App\Services\NotificationService\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class MessageController extends Controller
 {
@@ -94,8 +97,17 @@ class MessageController extends Controller
         });
 
         try {
+            Notification::send(
+                $recipient,
+                new NewMessageEmailNotification($user->name, $serviceRequest->id, $message->body)
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        try {
             event(new MessageSentEvent($message));
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             report($exception);
         }
 

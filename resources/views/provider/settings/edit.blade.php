@@ -1,25 +1,121 @@
 @extends('layouts.provider-portal.provider-portal')
 @section('title', 'Account settings')
 @section('content')
-<div class="pp-page-heading"><div><span class="pp-eyebrow">{{ __('ui.account_preferences') }}</span><h1>{{ __('ui.settings') }}</h1><p>Update your login details and password.</p></div></div>
-@if($errors->any())<div class="pp-form-errors" role="alert"><strong>Please check your details.</strong><span>{{ $errors->first() }}</span></div>@endif
-<section class="pp-panel pp-settings-panel">
-    <form method="POST" action="{{ route('provider.settings.update') }}">
-        @csrf @method('PUT')
-        <div class="pp-settings-section"><h2>Account information</h2><p>Your name and email are used for account access and customer communication.</p>
-            <div class="pp-settings-grid">
-                <div class="form-row"><label for="account-name">Full name</label><input id="account-name" name="name" autocomplete="name" maxlength="120" required value="{{ old('name', $user->name) }}">@error('name')<small class="field-error">{{ $message }}</small>@enderror</div>
-                <div class="form-row"><label for="account-email">Email address</label><input id="account-email" type="email" name="email" autocomplete="email" maxlength="255" required value="{{ old('email', $user->email) }}">@error('email')<small class="field-error">{{ $message }}</small>@enderror</div>
+@include('components.account-profile-styles.account-profile-styles')
+@php($profile = $user->providerProfile)
+
+<div class="account-profile-page">
+    <div class="pp-page-heading">
+        <div>
+            <span class="pp-eyebrow">{{ __('ui.account_preferences') }}</span>
+            <h1>{{ __('ui.settings') }}</h1>
+            <p>Update your login details and keep your provider account password secure.</p>
+        </div>
+    </div>
+
+    <section class="account-profile-hero" aria-label="Provider account summary">
+        <div class="account-profile-identity">
+            <span class="account-profile-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+            <div class="account-profile-meta">
+                <h2>{{ $user->name }}</h2>
+                <p>{{ $user->email }}@if($profile?->profession) · {{ $profile->profession }}@endif</p>
             </div>
         </div>
-        <div class="pp-settings-section pp-password-section"><h2>Change password</h2><p>Leave these fields empty if you do not want to change your password.</p>
-            <div class="pp-settings-grid">
-                <div class="form-row"><label for="current-password">Current password</label><input id="current-password" type="password" name="current_password" autocomplete="current-password">@error('current_password')<small class="field-error">{{ $message }}</small>@enderror</div>
-                <div class="form-row"><label for="new-password">New password</label><input id="new-password" type="password" name="new_password" autocomplete="new-password">@error('new_password')<small class="field-error">{{ $message }}</small>@enderror</div>
-                <div class="form-row"><label for="new-password-confirmation">Confirm new password</label><input id="new-password-confirmation" type="password" name="new_password_confirmation" autocomplete="new-password"></div>
-            </div>
+        <div class="account-profile-badges">
+            <span class="account-profile-pill"><i data-lucide="briefcase-business" aria-hidden="true"></i> {{ __('ui.service_provider') }}</span>
+            @if($profile)
+                <span class="account-profile-pill is-muted"><i data-lucide="map-pin" aria-hidden="true"></i> {{ $profile->city ?: 'Ho' }}, Volta Region</span>
+                <a class="account-profile-pill is-muted is-link" href="{{ route('provider.profile.edit') }}"><i data-lucide="user-round" aria-hidden="true"></i> {{ __('ui.my_profile') }}</a>
+            @endif
         </div>
-        <div class="pp-settings-actions"><button class="pp-accept-button" type="submit">Save account settings</button></div>
-    </form>
-</section>
+    </section>
+
+    <div class="account-profile-grid">
+        <section class="account-profile-card" aria-labelledby="provider-account-info-title">
+            <header class="account-profile-card-header">
+                <span class="account-profile-card-icon" aria-hidden="true"><i data-lucide="user-round"></i></span>
+                <div>
+                    <h3 id="provider-account-info-title">Account information</h3>
+                    <p>Your name and email are used for sign-in and customer notifications.</p>
+                </div>
+            </header>
+            <div class="account-profile-card-body">
+                @if($errors->hasAny(['name', 'email']))
+                    <div class="account-profile-alert is-error" role="alert">Please check your account details below and try again.</div>
+                @endif
+
+                <form method="POST" action="{{ route('provider.settings.update') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="account-profile-fields is-single">
+                        <div class="account-profile-field">
+                            <label for="account-name">Full name</label>
+                            <input id="account-name" name="name" autocomplete="name" maxlength="120" required value="{{ old('name', $user->name) }}">
+                            @error('name')<small class="account-profile-error" role="alert">{{ $message }}</small>@enderror
+                        </div>
+                        <div class="account-profile-field">
+                            <label for="account-email">Email address</label>
+                            <input id="account-email" type="email" name="email" autocomplete="email" maxlength="255" required value="{{ old('email', $user->email) }}">
+                            @error('email')<small class="account-profile-error" role="alert">{{ $message }}</small>@enderror
+                        </div>
+                    </div>
+                    <div class="account-profile-actions">
+                        <button class="account-profile-submit" type="submit">Save account details</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section id="change-password" class="account-profile-card" aria-labelledby="provider-password-title">
+            <header class="account-profile-card-header">
+                <span class="account-profile-card-icon is-security" aria-hidden="true"><i data-lucide="lock-keyhole"></i></span>
+                <div>
+                    <h3 id="provider-password-title">Change password</h3>
+                    <p>Use a strong password of at least 8 characters to protect your business account.</p>
+                </div>
+            </header>
+            <div class="account-profile-card-body">
+                @if(session('password_status'))
+                    <div class="account-profile-alert" role="status">✓ {{ session('password_status') }}</div>
+                @endif
+                @if($errors->hasAny(['current_password', 'password', 'new_password']))
+                    <div class="account-profile-alert is-error" role="alert">Please check your password entries and try again.</div>
+                @endif
+
+                <form method="POST" action="{{ route('provider.settings.password') }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="account-profile-fields is-single">
+                        <x-password-toggle-input.password-toggle-input
+                            id="provider-current-password"
+                            name="current_password"
+                            label="Current password"
+                            autocomplete="current-password"
+                            placeholder="Enter your current password"
+                            :minlength="null"
+                        />
+                        <x-password-toggle-input.password-toggle-input
+                            id="provider-new-password"
+                            name="password"
+                            label="New password"
+                            autocomplete="new-password"
+                            placeholder="Enter a new password"
+                            hint="Minimum 8 characters, and different from your current password."
+                        />
+                        <x-password-toggle-input.password-toggle-input
+                            id="provider-confirm-password"
+                            name="password_confirmation"
+                            label="Confirm new password"
+                            autocomplete="new-password"
+                            placeholder="Re-enter your new password"
+                        />
+                    </div>
+                    <div class="account-profile-actions">
+                        <button class="account-profile-submit is-security" type="submit">Update password</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </div>
+</div>
 @endsection

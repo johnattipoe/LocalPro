@@ -9,8 +9,8 @@ class Notification extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id','title','body','read_at'];
-    protected $casts = ['read_at'=>'datetime'];
+    protected $fillable = ['user_id','title','body','data','read_at'];
+    protected $casts = ['read_at'=>'datetime','data'=>'array'];
     public function user() { return $this->belongsTo(User::class); }
 }
 

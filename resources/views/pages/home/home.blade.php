@@ -822,8 +822,11 @@
     </div>
 </header>
 @include('components.auth-modals.auth-modals')
+@if(session('logout_success'))
+    @include('components.success-toast.success-toast', ['title' => 'Logged out', 'message' => session('logout_success')])
+@endif
 <main>
-    @if(session('status'))<div class="flash-note">  {{ session('status') }}</div>@endif
+    @if(session('status') && session('open_auth_modal') !== 'forgot')<div class="flash-note">  {{ session('status') }}</div>@endif
     <section class="hero">
         <div class="hero-copy">
             <div class="eyebrow"><i data-lucide="sparkles" aria-hidden="true"></i> {{ __('ui.home_eyebrow') }}</div>
@@ -895,7 +898,7 @@
                 <li><i data-lucide="check" aria-hidden="true"></i> Direct customer requests in your area</li>
                 <li><i data-lucide="check" aria-hidden="true"></i> Build verified reviews that stay with you</li>
             </ul>
-            <a class="button join-cta-btn" href="{{ route('register', ['role' => 'provider']) }}">Become a LocalPro <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+            <a class="button join-cta-btn" href="{{ route('register', ['role' => 'provider']) }}" data-open-auth="register" data-auth-role="provider">Become a LocalPro <i data-lucide="arrow-right" aria-hidden="true"></i></a>
         </div>
         <div class="join-visual">
             <div class="join-card-glow"></div>

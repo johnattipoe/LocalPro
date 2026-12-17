@@ -4,19 +4,31 @@
 
 @section('content')
 <section class="admin-content">
-    <div class="admin-page-heading"><div><div class="eyebrow muted">CUSTOMER CARE</div><h1>Support inbox</h1><p class="request-intro">Review account questions, verification concerns, and booking problems. Keep replies clear, factual, and tied to the case history.</p></div></div>
+    <div class="admin-page-heading"><div><div class="eyebrow muted">CUSTOMER CARE</div><h1>Support inbox</h1><p class="request-intro">Review account questions, system feedback, verification concerns, and booking problems. Keep replies clear, factual, and tied to the case history.</p></div></div>
 
     @if(session('status'))<div class="flash-note">{{ session('status') }}</div>@endif
+
+    <nav class="support-inbox-filters" aria-label="Filter support cases">
+        <a @class(['is-active' => ! $showSystemFeedback]) href="{{ route('admin.support.index') }}">All support cases</a>
+        <a @class(['is-active' => $showSystemFeedback]) href="{{ route('admin.support.index', ['topic' => 'system_feedback']) }}">System feedback <span>{{ $feedbackCount }}</span>@if($openFeedbackCount > 0)<small>{{ $openFeedbackCount }} open</small>@endif</a>
+    </nav>
+
+    @if($showSystemFeedback)
+        <div class="support-feedback-note">
+            <strong>System feedback</strong>
+            <span>Reports and suggestions submitted by customers and providers to help improve LocalPro.</span>
+        </div>
+    @endif
 
     <div class="admin-table-wrap">
         <table class="admin-table">
             <thead><tr><th>Received</th><th>Contact</th><th>Topic / job</th><th>Message</th><th>Update case</th></tr></thead>
             <tbody>
                 @forelse($tickets as $ticket)
-                    <tr>
+                    <tr @class(['support-feedback-row' => $ticket->topic === 'system_feedback'])>
                         <td>{{ $ticket->created_at->format('M j, Y') }}<br><small>{{ ucfirst(str_replace('_', ' ', $ticket->status)) }}</small></td>
                         <td><strong>{{ $ticket->name }}</strong><br><a href="mailto:{{ $ticket->email }}">{{ $ticket->email }}</a></td>
-                        <td>{{ ucfirst(str_replace('_', ' ', $ticket->topic)) }}<br>
+                        <td>@if($ticket->topic === 'system_feedback')<span class="support-feedback-badge">System feedback</span><br>@else{{ ucfirst(str_replace('_', ' ', $ticket->topic)) }}<br>@endif
                             @if($ticket->serviceRequest)<a href="{{ route('admin.bookings.index') }}">Request #{{ $ticket->service_request_id }}</a>@else<small>General support</small>@endif
                         </td>
                         <td class="support-message">{{ $ticket->message }}@if($ticket->admin_response)<hr><strong>Previous reply</strong><br>{{ $ticket->admin_response }}@endif</td>

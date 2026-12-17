@@ -90,7 +90,7 @@
                         <option value="72+" @selected(($filters['response_time'] ?? '')==='72+')>72+ hours</option>
                     </select>
                 </label>
-                <label><span><i data-lucide="calendar-days" aria-hidden="true"></i> Years in business</span>
+                <label><span><i data-lucide="calendar-days" aria-hidden="true"></i> Years of experience</span>
                     <select name="years_in_business">
                         <option value="">Any experience</option>
                         <option value="1-2" @selected(($filters['years_in_business'] ?? '')==='1-2')>1–2 years</option>
@@ -101,12 +101,15 @@
                 </label>
                 <label><span><i data-lucide="circle-alert" aria-hidden="true"></i> Radius (km)</span>
                     <input type="number" name="radius" min="1" max="100" step="5" value="{{ $filters['radius'] ?? '20' }}" placeholder="20 km"></label>
-                <button type="button" class="button use-my-location" data-use-my-location><i data-lucide="crosshair" aria-hidden="true"></i> Use my location</button>
+                <div class="directory-location-control">
+                    <button type="button" class="button use-my-location" data-use-my-location><i data-lucide="crosshair" aria-hidden="true"></i> Use my location</button>
+                    <p class="directory-location-status" data-location-status role="status" aria-live="polite"></p>
+                </div>
                 <input type="hidden" name="lat" value="{{ $filters['lat'] ?? '' }}">
                 <input type="hidden" name="lng" value="{{ $filters['lng'] ?? '' }}">
                 <button class="button" type="submit"><i data-lucide="search" aria-hidden="true"></i> Search professionals</button>
             </form>
-@if(!empty($filters['q']) || !empty($filters['category']) || !empty($filters['city']) || !empty($filters['min_rating']) || isset($filters['max_price']) || !empty($filters['radius']) || !empty($filters['lat']) || !empty($filters['min_price']) || !empty($filters['availability']) || !empty($filters['response_time']) || !empty($filters['years_in_business']))
+@if(!empty($filters['q']) || !empty($filters['category']) || !empty($filters['city']) || !empty($filters['min_rating']) || isset($filters['max_price']) || !empty($filters['min_price']) || !empty($filters['availability']) || !empty($filters['response_time']) || !empty($filters['years_in_business']) || (!empty($filters['radius']) && !empty($filters['lat']) && isset($filters['lng'])))
     <div class="directory-active-filters" aria-label="Active filters">
         <strong><i data-lucide="search" aria-hidden="true"></i> Filters applied</strong>
         @if(!empty($filters['q']))<span>Service: {{ $filters['q'] }}</span>@endif
@@ -118,7 +121,7 @@
         @if(!empty($filters['availability']))<span><i data-lucide="clock" aria-hidden="true"></i>{{ ucfirst(str_replace('_',' ',$filters['availability'])) }}</span>@endif
         @if(!empty($filters['response_time']))<span><i data-lucide="clock" aria-hidden="true"></i>Responds {{ $filters['response_time'] }}</span>@endif
         @if(!empty($filters['years_in_business']))<span><i data-lucide="calendar-days" aria-hidden="true"></i>{{ str_replace(['1-2','3-5','6-10','10+'], ['1–2 years','3–5 years','6–10 years','10+ years'], $filters['years_in_business']) }}</span>@endif
-        @if(!empty($filters['radius']))<span><i data-lucide="circle-alert" aria-hidden="true"></i>{{ $filters['radius'] }} km radius</span>@endif
+        @if(!empty($filters['radius']) && !empty($filters['lat']) && isset($filters['lng']))<span><i data-lucide="circle-alert" aria-hidden="true"></i>{{ $filters['radius'] }} km radius</span>@endif
         @if(!empty($filters['lat']))<span><i data-lucide="crosshair" aria-hidden="true"></i>Near your location</span>@endif
         <a href="{{ route('professionals.index') }}">Clear all</a>
     </div>

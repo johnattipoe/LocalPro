@@ -50,7 +50,10 @@
                 @if(session('status'))
                     <div class="forgot-status-message" role="status" aria-live="polite">
                         <i data-lucide="check" aria-hidden="true"></i>
-                        <span>{{ session('status') }}</span>
+                        <span class="forgot-status-copy">
+                            <strong>{{ config('mail.default') === 'log' ? 'Reset request recorded locally' : 'Reset request received' }}</strong>
+                            <span>{{ session('status') }}</span>
+                        </span>
                     </div>
                 @endif
 
@@ -78,12 +81,6 @@
         </section>
     </div>
 </main>
-@if(session('status'))
-    @include('components.success-toast.success-toast', [
-        'title' => config('mail.default') === 'log' ? 'Reset link saved locally' : 'Check your inbox',
-        'message' => session('status'),
-    ])
-@endif
 @include('components.cookie-consent.cookie-consent')
 </body>
 </html>

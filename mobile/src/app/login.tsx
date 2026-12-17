@@ -1,0 +1,62 @@
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { AuthButton, AuthField, AuthLink, AuthMessage, AuthPage } from '@/features/auth/components/auth-ui';
+import { useAuth } from '@/features/auth/auth-context';
+import { ApiError } from '@/services/api/client';
+import { colors } from '@/theme/tokens';
+
+function errorMessage(error: unknown) {
+  if (error instanceof ApiError) return Object.values(error.errors).flat()[0] ?? error.message;
+  return error instanceof Error ? error.message : 'We could not sign you in. Please try again.';
+}
+
+export default function LoginScreen() {
+  const router = useRouter();
+  const { signIn, loading } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
+
+  const submit = async () => {
+    setError('');
+    if (!email.trim() || !password) return setError('Enter your email address and password.');
+    setBusy(true);
+    try {
+      const response = await signIn(email.trim(), password);
+      router.replace(response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/account' : '/(tabs)/home');
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <AuthPage title="Welcome back" subtitle="Checking your LocalPro account…"><AuthMessage message="Loading your secure session." /></AuthPage>;
+
+  return (
+    <AuthPage title="Welcome back" subtitle="Sign in to your LocalPro account to continue.">
+      <AuthField label="Email address" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" placeholder="you@example.com" returnKeyType="next" />
+      <View style={styles.passwordField}>
+        <AuthField label="Password" value={password} onChangeText={setPassword} secureTextEntry={!visible} autoComplete="current-password" textContentType="password" placeholder="Enter your password" returnKeyType="go" onSubmitEditing={submit} />
+        <Pressable onPress={() => setVisible(!visible)} style={styles.visibility}><Text style={styles.visibilityText}>{visible ? 'Hide' : 'Show'}</Text></Pressable>
+      </View>
+      <View style={styles.row}><View /><AuthLink label="Forgot password?" onPress={() => router.push('/forgot-password')} /></View>
+      <AuthMessage message={error} error />
+      <AuthButton label="Sign in" busy={busy} onPress={submit} />
+      <View style={styles.bottomRow}><Text style={styles.bottomText}>New to LocalPro?</Text><AuthLink label="Create account" onPress={() => router.push('/register')} /></View>
+    </AuthPage>
+  );
+}
+
+const styles = StyleSheet.create({
+  passwordField: { position: 'relative' },
+  visibility: { position: 'absolute', right: 12, bottom: 11, padding: 4 },
+  visibilityText: { color: colors.blue, fontSize: 11, fontWeight: '800' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -3 },
+  bottomRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, marginTop: 8 },
+  bottomText: { color: colors.muted, fontSize: 12 },
+});

@@ -8,7 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
-use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use App\Models\User;
+use Throwable;
 
 class PasswordResetController extends Controller
 {
@@ -22,24 +23,30 @@ class PasswordResetController extends Controller
         $request->validate(['email' => ['required', 'email', 'max:180']]);
         try {
             Password::sendResetLink($request->only('email'));
-        } catch (TransportExceptionInterface $exception) {
+        } catch (Throwable $exception) {
             report($exception);
         }
 
         // Keep the response the same for known, unknown, and throttled email addresses.
         // That prevents this form from revealing which addresses have LocalPro accounts.
         $confirmation = config('mail.default') === 'log'
-            ? 'If an account exists for that email, reset instructions were written to the local application log.'
-            : 'If an account exists for that email, a reset link will be sent shortly.';
+            ? 'If an account exists for that email, reset instructions are available in the local application log.'
+            : 'If an account exists for that email, the application will attempt to send reset instructions. If they do not arrive, contact support.';
 
         return back()->with('status', $confirmation)->with('open_auth_modal', 'forgot');
     }
 
     public function resetForm(Request $request, string $token)
     {
+        $email = $request->query('email');
+        $user = is_string($email) ? User::where('email', $email)->first() : null;
+        $tokenValid = $user !== null
+            && Password::broker()->tokenExists($user, $token);
+
         return view('auth.reset-password.reset-password', [
             'token' => $token,
-            'email' => $request->query('email'),
+            'email' => $email,
+            'tokenValid' => $tokenValid,
         ]);
     }
 

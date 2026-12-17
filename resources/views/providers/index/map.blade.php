@@ -53,7 +53,10 @@
                     <input type="number" name="radius" min="1" max="100" step="5" value="{{ $filters['radius'] ?? '20' }}" placeholder="20 km"></label>
                 <label><span><i data-lucide="minimize-2" aria-hidden="true"></i> Max starting price</span>
                     <input type="number" name="max_price" min="0" step="1" value="{{ $filters['max_price'] ?? '' }}" placeholder="GH&#8373;"></label>
-                <button type="button" class="button use-my-location" data-use-my-location><i data-lucide="crosshair" aria-hidden="true"></i> Use my location</button>
+                <div class="directory-location-control">
+                    <button type="button" class="button use-my-location" data-use-my-location data-map-use-my-location><i data-lucide="crosshair" aria-hidden="true"></i> Use my location</button>
+                    <p class="directory-location-status" data-map-location-status role="status" aria-live="polite"></p>
+                </div>
                 <input type="hidden" name="lat" value="{{ $filters['lat'] ?? '' }}">
                 <input type="hidden" name="lng" value="{{ $filters['lng'] ?? '' }}">
                 <button type="submit" class="button"><i data-lucide="search" aria-hidden="true"></i> Update map</button>
@@ -68,13 +71,13 @@
             </div>
         </section>
 
-        @if(!empty($filters['q']) || !empty($filters['category']) || !empty($filters['city']) || isset($filters['max_price']) || !empty($filters['radius']))
+        @if(!empty($filters['q']) || !empty($filters['category']) || !empty($filters['city']) || isset($filters['max_price']) || (!empty($filters['radius']) && !empty($filters['lat']) && isset($filters['lng'])))
             <div class="directory-active-filters" aria-label="Active filters">
                 <strong><i data-lucide="search" aria-hidden="true"></i> Filters applied</strong>
                 @if(!empty($filters['q']))<span>Service: {{ $filters['q'] }}</span>@endif
                 @if(!empty($filters['category']))<span>{{ $filters['category'] }}</span>@endif
                 @if(!empty($filters['city']))<span><i data-lucide="map-pin" aria-hidden="true"></i>{{ $filters['city'] }}</span>@endif
-                @if(!empty($filters['radius']))<span><i data-lucide="circle-alert" aria-hidden="true"></i>{{ $filters['radius'] }} km radius</span>@endif
+                @if(!empty($filters['radius']) && !empty($filters['lat']) && isset($filters['lng']))<span><i data-lucide="circle-alert" aria-hidden="true"></i>{{ $filters['radius'] }} km radius</span>@endif
                 @if(isset($filters['max_price']))<span>Up to GH₵ {{ number_format((float) $filters['max_price'], 2) }}</span>@endif
                 <a href="{{ route('professionals.index') }}">Clear all</a>
             </div>
@@ -85,6 +88,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         const providers = @json($mapProviders);
+        const providerProfileUrlTemplate = @json(route('providers.show', ['provider' => '__id__']));
         const centerLat = {{ $filters['lat'] ?? '6.5903' }};
         const centerLng = {{ $filters['lng'] ?? '0.4722' }};
         const map = L.map('map').setView([centerLat, centerLng], 12);
@@ -109,7 +113,7 @@
                 <strong>${escapeHtml(provider.user.name)}</strong><br>
                 ${escapeHtml(provider.profession)}<br>
                 GH₵ ${Number(provider.starting_price).toLocaleString()}<br>
-                <a href="${escapeHtml('{{ route(\'providers.show\', '__id__') }}'.replace('__id__', provider.id))}" target="_blank">View profile</a>
+                <a href="${escapeHtml(providerProfileUrlTemplate.replace('__id__', provider.id))}" target="_blank">View profile</a>
             `);
             marker.addTo(map);
             markers.push(marker);
@@ -121,16 +125,31 @@
             return div.innerHTML;
         }
 
-        document.querySelector('[data-use-my-location]')?.addEventListener('click', () => {
-            if (!navigator.geolocation) return;
+        document.querySelector('[data-map-use-my-location]')?.addEventListener('click', (event) => {
+            const button = event.currentTarget;
+            const status = document.querySelector('[data-map-location-status]');
+            if (!navigator.geolocation) {
+                status.textContent = 'Location is not available in this browser. You can still search by town.';
+                return;
+            }
+
+            button.disabled = true;
+            status.textContent = 'Getting your location…';
             navigator.geolocation.getCurrentPosition((pos) => {
                 const lat = pos.coords.latitude;
                 const lng = pos.coords.longitude;
                 map.setView([lat, lng], 13);
                 userMarker.setLatLng([lat, lng]);
-                document.querySelector('input[name="lat"]').value = lat;
-                document.querySelector('input[name="lng"]').value = lng;
-            });
+                document.querySelector('input[name="lat"]').value = lat.toFixed(7);
+                document.querySelector('input[name="lng"]').value = lng.toFixed(7);
+                status.textContent = 'Location added. Select Update map to apply the radius.';
+                button.disabled = false;
+            }, (error) => {
+                status.textContent = error.code === error.PERMISSION_DENIED
+                    ? 'Location permission was denied. Allow location access or search by town.'
+                    : 'Could not get your location. Check your connection or search by town.';
+                button.disabled = false;
+            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
         });
     </script>
 </body>

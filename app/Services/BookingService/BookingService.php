@@ -5,9 +5,12 @@ namespace App\Services\BookingService;
 use App\Models\Booking;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use App\Notifications\BookingEmailNotification\BookingEmailNotification;
 use App\Services\NotificationService\NotificationService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class BookingService
 {
@@ -40,6 +43,16 @@ class BookingService
                 $this->createNextOccurrence($booking);
             }
         });
+
+        $serviceRequest->refresh()->load(['customer', 'provider.user', 'category']);
+        try {
+            Notification::send(
+                $serviceRequest->customer,
+                new BookingEmailNotification($serviceRequest, $status)
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function updateAcceptedDetails(ServiceRequest $serviceRequest, User $provider, array $bookingFields): void
@@ -59,6 +72,16 @@ class BookingService
                 $provider->name.' updated the quote or schedule for your accepted request.'
             );
         });
+
+        $serviceRequest->refresh()->load(['customer', 'provider.user', 'category', 'booking']);
+        try {
+            Notification::send(
+                $serviceRequest->customer,
+                new BookingEmailNotification($serviceRequest, 'details_updated')
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function cancelByCustomer(ServiceRequest $serviceRequest, User $customer): void
@@ -80,6 +103,16 @@ class BookingService
                 $customer->name.' cancelled their service request.'
             );
         });
+
+        $serviceRequest->loadMissing(['customer', 'provider.user', 'category']);
+        try {
+            Notification::send(
+                [$serviceRequest->customer, $serviceRequest->provider->user],
+                new BookingEmailNotification($serviceRequest, 'cancelled')
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     public function createRecurringBooking(Booking $parent, string $pattern, int $occurrences): void

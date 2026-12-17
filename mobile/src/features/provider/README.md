@@ -1,0 +1,1 @@
+Provider-facing mobile flows use the role-aware screens under `src/app/(tabs)/`: provider dashboard, requests, services, earnings, messages, profile, availability, verification uploads, and reviews. Data and actions are loaded from the authenticated Laravel mobile API. Provider verification files are uploaded to private Laravel storage for admin review.

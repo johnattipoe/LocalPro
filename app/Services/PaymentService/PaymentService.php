@@ -3,8 +3,11 @@
 namespace App\Services\PaymentService;
 
 use App\Models\Payment;
+use App\Notifications\PaymentReceiptEmailNotification\PaymentReceiptEmailNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
 
 class PaymentService
 {
@@ -71,12 +74,25 @@ class PaymentService
             return false;
         }
 
-        DB::transaction(function () use ($payment) {
+        $paidNow = DB::transaction(function () use ($payment) {
             $lockedPayment = Payment::whereKey($payment->id)->lockForUpdate()->first();
-            if ($lockedPayment && $lockedPayment->status !== 'paid') {
-                $lockedPayment->update(['status' => 'paid', 'paid_at' => now()]);
+            if (! $lockedPayment || $lockedPayment->status === 'paid') {
+                return false;
             }
+
+            $lockedPayment->update(['status' => 'paid', 'paid_at' => now()]);
+
+            return true;
         });
+
+        if ($paidNow) {
+            $payment->refresh()->load(['customer', 'booking.serviceRequest.category']);
+            try {
+                Notification::send($payment->customer, new PaymentReceiptEmailNotification($payment));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
 
         return true;
     }

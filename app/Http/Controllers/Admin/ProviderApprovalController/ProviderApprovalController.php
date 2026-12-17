@@ -19,15 +19,43 @@ class ProviderApprovalController extends Controller
     {
         $status = $request->query('status', 'pending');
         abort_unless(in_array($status, ['pending', 'approved', 'rejected', 'all'], true), 404);
-        $providers = ProviderProfile::with(['user','verifications'])
-            ->when($status !== 'all', fn ($query) => $query->where('verification_status', $status))
-            ->latest()->paginate(15)->withQueryString();
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+        ]);
+        $search = trim($validated['search'] ?? '');
 
-        return view('admin.providers.index.index', compact('providers', 'status'));
+        $providers = ProviderProfile::with(['user', 'verifications'])
+            ->withCount('verifications')
+            ->when($status !== 'all', fn ($query) => $query->where('verification_status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($query) use ($term) {
+                    $query->where('profession', 'like', $term)
+                        ->orWhere('city', 'like', $term)
+                        ->orWhere('region', 'like', $term)
+                        ->orWhere('service_area', 'like', $term)
+                        ->orWhereHas('user', function ($userQuery) use ($term) {
+                            $userQuery->where('name', 'like', $term)
+                                ->orWhere('email', 'like', $term)
+                                ->orWhere('phone', 'like', $term);
+                        });
+                });
+            })
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('admin.providers.index.index', compact('providers', 'status', 'search'));
     }
 
     public function update(Request $request, ProviderProfile $provider)
     {
+        if (! $provider->user()->exists()) {
+            return back()->withErrors([
+                'provider' => 'This provider profile is no longer linked to an account and cannot be reviewed.',
+            ]);
+        }
+
         $data = $request->validate(['verification_status' => ['required', Rule::in(['approved', 'rejected'])]]);
         $this->verification->review($provider, $request->user(), $data['verification_status']);
 
@@ -38,7 +66,7 @@ class ProviderApprovalController extends Controller
     public function document(ProviderVerification $verification)
     {
         abort_unless($verification->exists, 404);
-        return \Illuminate\Support\Facades\Storage::disk(config('filesystems.default'))
+        return \Illuminate\Support\Facades\Storage::disk($verification->document_disk ?: config('filesystems.default'))
             ->download($verification->document_path);
     }
 }

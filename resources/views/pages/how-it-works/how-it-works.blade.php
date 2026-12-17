@@ -12,7 +12,7 @@
             <p>LocalPro helps customers and independent professionals find each other, discuss the details, and keep track of what happens next.</p>
             <div class="how-hero-actions">
                 <a class="button" href="{{ route('professionals.index') }}">Find a professional <i data-lucide="arrow-right" aria-hidden="true"></i></a>
-                <a href="{{ route('providers.register') }}">I’m a professional</a>
+                <a href="{{ route('providers.register') }}" data-open-auth="register" data-auth-role="provider">I’m a professional</a>
             </div>
         </div>
         <div class="how-hero-visual" aria-hidden="true">
@@ -91,7 +91,7 @@
                     <li><span>3</span><p>Submit identity documents for LocalPro’s verification review.</p></li>
                     <li><span>4</span><p>Review incoming requests and discuss the job with customers.</p></li>
                 </ol>
-                <a class="button" href="{{ route('providers.register') }}">Create your profile <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+                <a class="button" href="{{ route('providers.register') }}" data-open-auth="register" data-auth-role="provider">Create your profile <i data-lucide="arrow-right" aria-hidden="true"></i></a>
             </article>
         </div>
     </section>

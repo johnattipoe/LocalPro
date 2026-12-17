@@ -6,6 +6,8 @@ use App\Models\PushSubscription;
 use GuzzleHttp\Psr7\HttpFactory;
 use Http\Adapter\Guzzle7\Client as Guzzle7Client;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
 use Psr\Http\Client\ClientInterface;
@@ -20,16 +22,17 @@ class PushService
         private ?StreamFactoryInterface $streamFactory = null,
     ) {}
 
-    public function send(string $title, string $body, ?int $userId = null): array
+    public function send(string $title, string $body, ?int $userId = null, array $pushData = []): array
     {
+        $mobileResult = $this->sendMobile($title, $body, $userId, $pushData);
         $vapidPublic = config('services.push.vapid_public');
         $vapidPrivate = config('services.push.vapid_private');
         $vapidSubject = config('services.push.vapid_subject');
 
         if (! $vapidPublic || ! $vapidPrivate || ! $vapidSubject) {
-            Log::warning('VAPID keys not configured; push notifications skipped.');
+            Log::warning('VAPID keys not configured; browser push notifications skipped.');
 
-            return ['success' => false, 'error' => 'Push not configured.'];
+            return $mobileResult + ['success' => $mobileResult['failed'] === 0, 'error' => 'Browser push is not configured.'];
         }
 
         $query = PushSubscription::query();
@@ -66,7 +69,7 @@ class PushService
                 'exception' => $e::class,
             ]);
 
-            return ['success' => false, 'sent' => 0];
+            return ['success' => false, 'sent' => $mobileResult['sent'], 'failed' => $mobileResult['failed']];
         }
 
         $sent = 0;
@@ -88,12 +91,13 @@ class PushService
                     ],
                     'contentEncoding' => 'aes128gcm',
                 ]);
+                $notificationPath = $this->safeNotificationPath($pushData['path'] ?? null);
                 $payload = json_encode([
                     'title' => $title,
                     'body' => $body,
                     'icon' => '/logo/localpro-mark.png',
                     'badge' => '/logo/localpro-mark.png',
-                    'url' => '/notifications',
+                    'url' => $notificationPath,
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
                 $report = $webPush->sendOneNotification($subscription, $payload);
 
@@ -117,7 +121,57 @@ class PushService
             }
         }
 
-        return ['success' => $failed === 0, 'sent' => $sent];
+        return ['success' => $failed === 0 && $mobileResult['failed'] === 0, 'sent' => $sent + $mobileResult['sent'], 'failed' => $failed + $mobileResult['failed']];
+    }
+
+    private function sendMobile(string $title, string $body, ?int $userId, array $pushData = []): array
+    {
+        $query = DB::table('mobile_push_tokens');
+        if ($userId) $query->where('user_id', $userId);
+        $tokens = $query->pluck('token')->all();
+        if ($tokens === []) return ['sent' => 0, 'failed' => 0];
+
+        $sent = 0;
+        $failed = 0;
+        foreach (array_chunk($tokens, 100) as $batch) {
+            $notificationPath = $this->safeNotificationPath($pushData['path'] ?? null);
+            $messages = array_map(fn (string $token) => [
+                'to' => $token, 'sound' => 'default', 'title' => $title, 'body' => $body,
+                'data' => array_merge($pushData, ['path' => $notificationPath]), 'channelId' => 'localpro-updates',
+            ], $batch);
+            try {
+                $response = Http::acceptJson()->asJson()->timeout(10)
+                    ->post('https://exp.host/--/api/v2/push/send', $messages);
+                if (! $response->successful()) {
+                    $failed += count($batch);
+                    Log::warning('Expo push request failed.', ['status' => $response->status()]);
+                    continue;
+                }
+                foreach ((array) $response->json('data', []) as $index => $receipt) {
+                    if (($receipt['status'] ?? null) === 'ok') {
+                        $sent++;
+                    } else {
+                        $failed++;
+                        if (($receipt['details']['error'] ?? null) === 'DeviceNotRegistered' && isset($batch[$index])) {
+                            DB::table('mobile_push_tokens')->where('token', $batch[$index])->delete();
+                        }
+                    }
+                }
+            } catch (\Throwable $exception) {
+                $failed += count($batch);
+                Log::warning('Expo push delivery failed.', ['exception' => $exception::class]);
+            }
+        }
+        return ['sent' => $sent, 'failed' => $failed];
+    }
+
+    private function safeNotificationPath(mixed $path): string
+    {
+        if (! is_string($path) || ! str_starts_with($path, '/') || str_starts_with($path, '//') || str_contains($path, '\\')) {
+            return '/notifications';
+        }
+
+        return $path;
     }
 
     public function isSafeEndpoint(string $endpoint): bool

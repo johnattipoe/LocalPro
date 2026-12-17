@@ -13,12 +13,15 @@
             <a href="{{ route('customer.dashboard') }}">{{ __('ui.dashboard') }}</a>
             <a href="{{ route('customer.settings') }}">{{ __('ui.settings') }}</a>
             <a href="{{ route('customer.profile.edit') }}">{{ __('ui.my_profile') }}</a>
+            <a href="{{ route('contact', ['topic' => 'system_feedback']) }}">Report a problem / Send feedback</a>
         @elseif($accountUser->role === 'provider')
             <a href="{{ route('provider.dashboard') }}">{{ __('ui.dashboard') }}</a>
             <a href="{{ route('provider.settings.edit') }}">{{ __('ui.settings') }}</a>
             <a href="{{ route('provider.profile.edit') }}">{{ __('ui.my_profile') }}</a>
+            <a href="{{ route('contact', ['topic' => 'system_feedback']) }}">Report a problem / Send feedback</a>
         @else
             <a href="{{ route('admin.dashboard') }}">{{ __('ui.dashboard') }}</a>
+            <a href="{{ route('admin.profile.edit') }}">{{ __('ui.my_profile') }}</a>
             <a href="{{ route('admin.settings.index') }}">{{ __('ui.settings') }}</a>
             <a href="{{ route('admin.support.index') }}">Support inbox</a>
         @endif

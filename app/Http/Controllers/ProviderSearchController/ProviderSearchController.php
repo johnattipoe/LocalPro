@@ -57,16 +57,16 @@ class ProviderSearchController extends Controller
             ->when(($filters['response_time'] ?? null) === '48-72', fn ($q) => $q->whereNotNull('response_time_hours')->where('response_time_hours', '>', 48)->where('response_time_hours', '<=', 72))
             ->when(($filters['response_time'] ?? null) === '72+', fn ($q) => $q->whereNotNull('response_time_hours')->where('response_time_hours', '>', 72))
             ->when(($filters['years_in_business'] ?? null) === '1-2', function ($query) {
-                $query->whereBetween('created_at', [now()->subYears(2), now()->subYear()]);
+                $query->whereBetween('years_experience', [1, 2]);
             })
             ->when(($filters['years_in_business'] ?? null) === '3-5', function ($query) {
-                $query->whereBetween('created_at', [now()->subYears(5), now()->subYears(2)]);
+                $query->whereBetween('years_experience', [3, 5]);
             })
             ->when(($filters['years_in_business'] ?? null) === '6-10', function ($query) {
-                $query->whereBetween('created_at', [now()->subYears(10), now()->subYears(5)]);
+                $query->whereBetween('years_experience', [6, 10]);
             })
             ->when(($filters['years_in_business'] ?? null) === '10+', function ($query) {
-                $query->where('created_at', '<', now()->subYears(10));
+                $query->where('years_experience', '>=', 10);
             })
             ->when(! empty($filters['radius']) && isset($filters['lat']) && isset($filters['lng']), function ($query) use ($filters) {
                 $lat = (float) $filters['lat'];
@@ -92,7 +92,7 @@ class ProviderSearchController extends Controller
         $categories = ServiceCategory::where('is_active', true)->orderBy('sort_order')->get();
 
         if (! empty($filters['view']) && $filters['view'] === 'map') {
-            $mapProviders = $providers->get()->filter(fn ($p) => $p->location_latitude && $p->location_longitude)->values();
+            $mapProviders = $providers->getCollection()->filter(fn ($p) => $p->location_latitude !== null && $p->location_longitude !== null)->values();
 
             return view('providers.index.map', compact('providers','categories','filters','mapProviders'));
         }

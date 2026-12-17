@@ -39,11 +39,18 @@ favoriteToggles.forEach((button) => {
     });
 });
 
-document.querySelector('[data-use-my-location]')?.addEventListener('click', () => {
+const locationButton = document.querySelector<HTMLButtonElement>('[data-provider-search] [data-use-my-location]:not([data-map-use-my-location])');
+const locationStatus = document.querySelector<HTMLElement>('[data-location-status]');
+
+locationButton?.addEventListener('click', () => {
     if (!navigator.geolocation) {
-        console.warn('Geolocation is not available in this browser.');
+        if (locationStatus) locationStatus.textContent = 'Location is not available in this browser. You can still search by town.';
         return;
     }
+
+    locationButton.disabled = true;
+    if (locationStatus) locationStatus.textContent = 'Getting your location…';
+
     navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
             const latInput = document.querySelector<HTMLInputElement>('input[name="lat"]');
@@ -53,9 +60,16 @@ document.querySelector('[data-use-my-location]')?.addEventListener('click', () =
             const radiusInput = document.querySelector<HTMLInputElement>('input[name="radius"]');
             if (radiusInput && !radiusInput.value) radiusInput.value = '20';
             latInput?.dispatchEvent(new Event('change'));
+            if (locationStatus) locationStatus.textContent = 'Location added. Select Search professionals to apply the radius.';
+            locationButton.disabled = false;
         },
         (error) => {
-            console.error('Geolocation error:', error.message);
+            if (locationStatus) {
+                locationStatus.textContent = error.code === error.PERMISSION_DENIED
+                    ? 'Location permission was denied. Allow location access or search by town.'
+                    : 'Could not get your location. Check your connection or search by town.';
+            }
+            locationButton.disabled = false;
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );

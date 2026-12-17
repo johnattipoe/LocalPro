@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller\Controller;
 use App\Models\ProviderProfile;
 use App\Models\ServiceCategory;
 use App\Models\User;
+use App\Notifications\WelcomeNotification\WelcomeNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class RegisterController extends Controller
 {
@@ -47,8 +49,13 @@ class RegisterController extends Controller
         });
 
         auth()->login($user);
+        try {
+            $user->notify(new WelcomeNotification($user->role));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
-        $destination = $user->role === 'provider' ? route('provider.dashboard') : route('customer.dashboard');
+        $destination = $user->role === 'provider' ? route('provider.dashboard') : route('services.index');
         return redirect()->to($destination)->with('auth_success', $user->role === 'provider'
             ? 'Your account is ready. Complete verification to appear in local searches.'
             : 'Your LocalPro account is ready.');

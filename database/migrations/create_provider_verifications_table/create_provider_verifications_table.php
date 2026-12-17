@@ -13,6 +13,7 @@ return new class extends Migration {
             $table->unsignedBigInteger('reviewer_id')->nullable();
             $table->string('document_type');
             $table->string('document_path');
+            $table->string('document_disk')->nullable();
             $table->string('status')->default('pending');
             $table->text('review_notes')->nullable();
             $table->timestamp('reviewed_at')->nullable();

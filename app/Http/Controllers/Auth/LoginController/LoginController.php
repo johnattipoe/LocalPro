@@ -26,10 +26,13 @@ class LoginController extends Controller
         }
 
         $request->session()->regenerate();
+        if ($request->user()->role === 'customer') {
+            return redirect()->intended(route('services.index'))->with('auth_success', 'Welcome back, ' . $request->user()->name . '.');
+        }
+
         $destination = match ($request->user()->role) {
             'admin' => route('admin.dashboard'),
             'provider' => route('provider.dashboard'),
-            'customer' => route('customer.dashboard'),
             default => route('home'),
         };
 
@@ -41,6 +44,6 @@ class LoginController extends Controller
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        return redirect('/')->with('status', 'You have been logged out.');
+        return redirect()->route('home')->with('logout_success', 'You have been logged out.');
     }
 }

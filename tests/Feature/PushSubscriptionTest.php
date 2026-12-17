@@ -51,7 +51,7 @@ class PushSubscriptionTest extends TestCase
 
         $result = (new PushService())->send('Test', 'Test message', $user->id);
 
-        $this->assertSame(['success' => true, 'sent' => 0], $result);
+        $this->assertSame(['success' => true, 'sent' => 0, 'failed' => 0], $result);
         Log::shouldHaveReceived('warning')->once();
     }
 
@@ -87,7 +87,7 @@ class PushSubscriptionTest extends TestCase
 
         $result = (new PushService($client, $factory, $factory))->send('Test', 'Test message', $user->id);
 
-        $this->assertSame(['success' => true, 'sent' => 1], $result);
+        $this->assertSame(['success' => true, 'sent' => 1, 'failed' => 0], $result);
     }
 
     public function test_subscriptions_require_valid_web_push_key_lengths(): void

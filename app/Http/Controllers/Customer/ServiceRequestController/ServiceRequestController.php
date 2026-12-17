@@ -8,10 +8,14 @@ use App\Models\ProviderProfile;
 use App\Models\ServiceCategory;
 use App\Models\ServiceRequest;
 use App\Models\Booking;
+use App\Models\User;
+use App\Notifications\BookingEmailNotification\BookingEmailNotification;
 use App\Services\NotificationService\NotificationService;
 use App\Services\BookingService\BookingService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ServiceRequestController extends Controller
 {
@@ -78,6 +82,16 @@ class ServiceRequestController extends Controller
 
             return $serviceRequest;
         });
+
+        $serviceRequest->loadMissing(['category', 'provider.user']);
+        try {
+            Notification::send(
+                [$request->user(), $provider->user],
+                new BookingEmailNotification($serviceRequest, 'created')
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return redirect()->route('customer.requests.show', $serviceRequest)
             ->with('status', 'Your request was sent to ' . $provider->user->name . '.');

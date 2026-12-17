@@ -1,7 +1,7 @@
 @extends('layouts.provider-portal.provider-portal')
 @section('title', 'My professional profile')
 @section('content')
-<div class="pp-page-heading"><div><span class="pp-eyebrow">{{ __('ui.profile') }}</span><h1>{{ __('ui.my_profile') }}</h1><p>Help customers understand your experience and the area where you work.</p></div><span class="pp-status pp-status-{{ $profile->verification_status }}">{{ ucfirst($profile->verification_status) }} {{ __('ui.verification') }}</span></div>
+<div class="pp-page-heading"><div><span class="pp-eyebrow">{{ __('ui.profile') }}</span><h1>{{ __('ui.my_profile') }}</h1><p>Help customers understand your experience and the area where you work.</p></div><div class="pp-row-actions"><a class="pp-view-button" href="{{ route('provider.settings.edit') }}#change-password">Account &amp; password</a><span class="pp-status pp-status-{{ $profile->verification_status }}">{{ ucfirst($profile->verification_status) }} {{ __('ui.verification') }}</span></div></div>
 @if($errors->any())<div class="pp-form-errors" role="alert"><strong>Please check your details.</strong><span>{{ $errors->first() }}</span></div>@endif
 <section id="provider-profile" class="pp-panel pp-settings-panel">
     <form method="POST" action="{{ route('provider.profile.update') }}" enctype="multipart/form-data">
