@@ -1,6 +1,7 @@
 import { Tabs, TabList, TabSlot, TabTrigger } from 'expo-router/ui';
 import type { Href } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 
 import { useAuth } from '@/features/auth/auth-context';
 import { colors } from '@/theme/tokens';

@@ -1,6 +1,6 @@
 @extends('layouts.app.app')
 
-@section('title', 'Contact LocalPro Support')
+@section('title', 'Contact '.config('app.name').' Support')
 
 @section('content')
 @include('components.navbar.navbar')
@@ -58,6 +58,14 @@
                     <p>Never send your password, card or bank details, one-time codes, or identity document images in a support message.</p>
                 </div>
             </section>
+            @if($supportEmail || $supportPhone)
+                <section class="contact-help-card">
+                    <span class="contact-help-label">CONTACT DETAILS</span>
+                    <h2>Reach our support team</h2>
+                    @if($supportEmail)<p>Email: <a href="mailto:{{ $supportEmail }}">{{ $supportEmail }}</a></p>@endif
+                    @if($supportPhone)<p>Phone: <a href="tel:{{ $supportPhone }}">{{ $supportPhone }}</a></p>@endif
+                </section>
+            @endif
             <section class="contact-help-card contact-dispute-card">
                 <span class="contact-help-label">ABOUT DISPUTES</span>
                 <h2>Reporting a booking dispute?</h2>

@@ -7,12 +7,13 @@ use App\Models\ProviderPayout;
 use App\Models\ProviderProfile;
 use App\Models\User;
 use App\Services\NotificationService\NotificationService;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class PayoutService
 {
-    public function __construct(private NotificationService $notifications)
+    public function __construct(private NotificationService $notifications, private PlatformSettings $settings)
     {
     }
 
@@ -26,7 +27,10 @@ class PayoutService
             ->whereIn('status', ['requested', 'approved', 'paid'])
             ->sum('amount');
 
-        return max(0, round((float) $collected - (float) $allocated, 2));
+        $commissionRate = (float) $this->settings->get('commission_percentage');
+        $commission = round((float) $collected * $commissionRate / 100, 2);
+
+        return max(0, round((float) $collected - $commission - (float) $allocated, 2));
     }
 
     public function request(ProviderProfile $provider, User $user, float $amount): ProviderPayout
@@ -40,6 +44,14 @@ class PayoutService
             $available = $this->availableAmount($lockedProvider);
             if ($amount > $available) {
                 throw ValidationException::withMessages(['amount' => 'The requested amount is above your currently available payment balance.']);
+            }
+            $minimum = (float) $this->settings->get('minimum_payout');
+            if ($amount < $minimum) {
+                throw ValidationException::withMessages(['amount' => 'The requested amount is below the current minimum payout.']);
+            }
+            $maximum = $this->settings->get('maximum_payout');
+            if ($maximum !== null && $amount > (float) $maximum) {
+                throw ValidationException::withMessages(['amount' => 'The requested amount is above the current maximum payout.']);
             }
 
             $payout = ProviderPayout::create([
@@ -91,7 +103,8 @@ class PayoutService
                 'Payout request ' . $status,
                 $status === 'paid'
                     ? 'Your payout was recorded as paid. Transfer reference: ' . $reference . '.'
-                    : 'Your payout request was ' . $status . ($note ? ': ' . $note : '.')
+                    : 'Your payout request was ' . $status . ($note ? ': ' . $note : '.'),
+                ['in_app', 'push'], ['path' => '/earnings', 'payout_id' => $lockedPayout->id]
             );
         });
     }

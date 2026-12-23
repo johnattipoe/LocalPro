@@ -29,6 +29,7 @@ use App\Http\Controllers\MessageController\QuickReplyController;
 use App\Http\Controllers\NotificationController\NotificationController;
 use App\Http\Controllers\NotificationController\PushController;
 use App\Http\Controllers\PaymentController\PaymentController;
+use App\Http\Controllers\PhoneVerificationController\PhoneVerificationController;
 use App\Http\Controllers\Provider\EarningsController\EarningsController;
 use App\Http\Controllers\Provider\ProviderAvailabilityController\ProviderAvailabilityController;
 use App\Http\Controllers\Provider\ProviderBookingController\ProviderBookingController;
@@ -91,8 +92,15 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1')->name('password.update');
 });
 Route::post('/logout', [LoginController::class, 'destroy'])->middleware('auth')->name('logout');
+Route::middleware('auth')->prefix('phone')->name('phone.')->group(function () {
+    Route::get('/verify', [PhoneVerificationController::class, 'show'])->name('verify');
+    Route::post('/verify/send', [PhoneVerificationController::class, 'send'])->middleware('throttle:5,1')->name('verify.send');
+    Route::post('/verify/resend', [PhoneVerificationController::class, 'resend'])->middleware('throttle:5,1')->name('verify.resend');
+    Route::post('/verify', [PhoneVerificationController::class, 'verify'])->middleware('throttle:10,1')->name('verify.submit');
+    Route::post('/change', [PhoneVerificationController::class, 'change'])->middleware('throttle:5,1')->name('change');
+});
 Route::get('/payments/mobile-return', [PaymentController::class, 'mobileCallback'])->name('mobile.payments.callback');
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'phone.verified'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/push/subscribe', [PushController::class, 'subscribe'])->name('notifications.push.subscribe');
     Route::post('/notifications/push/unsubscribe', [PushController::class, 'unsubscribe'])->name('notifications.push.unsubscribe');
@@ -106,7 +114,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
 });
 
-Route::middleware(['auth', 'customer'])->prefix('customer')->name('customer.')->group(function () {
+Route::middleware(['auth', 'phone.verified', 'customer'])->prefix('customer')->name('customer.')->group(function () {
     Route::get('/dashboard', [CustomerDashboardController::class, 'index'])->name('dashboard');
     Route::get('/profile', [CustomerProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [CustomerProfileController::class, 'update'])->name('profile.update');
@@ -132,7 +140,7 @@ Route::middleware(['auth', 'customer'])->prefix('customer')->name('customer.')->
     Route::post('/requests/{serviceRequest}/review', [ReviewController::class, 'store'])->name('reviews.store');
 });
 
-Route::middleware(['auth', 'provider'])->prefix('provider')->name('provider.')->group(function () {
+Route::middleware(['auth', 'phone.verified', 'provider'])->prefix('provider')->name('provider.')->group(function () {
     Route::get('/dashboard', [ProviderDashboardController::class, 'index'])->name('dashboard');
     Route::get('/bookings', [ProviderBookingController::class, 'index'])->name('bookings.index');
     Route::get('/bookings/{serviceRequest}', [ProviderBookingController::class, 'show'])->name('bookings.show');
@@ -152,7 +160,7 @@ Route::middleware(['auth', 'provider'])->prefix('provider')->name('provider.')->
     Route::resource('/services', ProviderServiceController::class)->except(['show'])->names('services');
 });
 
-Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'phone.verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::get('/providers', [ProviderApprovalController::class, 'index'])->name('providers.index');
     Route::patch('/providers/{provider}', [ProviderApprovalController::class, 'update'])->name('providers.update');
@@ -177,4 +185,5 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::put('/profile', [AdminProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/password', [AdminProfileController::class, 'updatePassword'])->name('profile.password');
     Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
+    Route::put('/settings', [AdminSettingsController::class, 'update'])->middleware('throttle:10,1')->name('settings.update');
 });

@@ -36,7 +36,8 @@ class BookingService
             $this->notifications->send(
                 $lockedRequest->customer,
                 'Request '.$status,
-                $provider->name.' marked your request as '.$status.'.'
+                $provider->name.' marked your request as '.$status.'.',
+                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
             );
 
             if ($status === 'completed' && $booking->isRecurring()) {
@@ -69,7 +70,8 @@ class BookingService
             $this->notifications->send(
                 $lockedRequest->customer,
                 'Booking details updated',
-                $provider->name.' updated the quote or schedule for your accepted request.'
+                $provider->name.' updated the quote or schedule for your accepted request.',
+                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
             );
         });
 
@@ -100,7 +102,8 @@ class BookingService
             $this->notifications->send(
                 $lockedRequest->provider->user,
                 'Service request cancelled',
-                $customer->name.' cancelled their service request.'
+                $customer->name.' cancelled their service request.',
+                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
             );
         });
 
@@ -158,7 +161,8 @@ class BookingService
         $this->notifications->send(
             $completed->customer,
             'Upcoming recurring booking',
-            'Your next '.$completed->recurrence_pattern.' booking is scheduled for '.$nextDate->format('M j, Y · g:i A').'.'
+            'Your next '.$completed->recurrence_pattern.' booking is scheduled for '.$nextDate->format('M j, Y · g:i A').'.',
+            ['in_app', 'push'], ['path' => '/bookings', 'booking_id' => $next->id]
         );
     }
 }

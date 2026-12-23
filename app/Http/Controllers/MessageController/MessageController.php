@@ -90,7 +90,8 @@ class MessageController extends Controller
             $this->notifications->send(
                 $recipient,
                 'New message from ' . $user->name,
-                'You have a new message about service request #' . $serviceRequest->id . '.'
+                'You have a new message about service request #' . $serviceRequest->id . '.',
+                ['in_app', 'push'], ['path' => '/messages/' . $serviceRequest->id, 'request_id' => $serviceRequest->id]
             );
 
             return $message;

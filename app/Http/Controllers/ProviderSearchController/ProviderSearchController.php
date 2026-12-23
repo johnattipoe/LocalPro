@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ProviderSearchController;
 use App\Http\Controllers\Controller\Controller;
 use App\Models\ProviderProfile;
 use App\Models\ServiceCategory;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 
 class ProviderSearchController extends Controller
@@ -13,7 +14,7 @@ class ProviderSearchController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
-            'city' => ['nullable', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['nullable', app(PlatformSettings::class)->cityRule()],
             'category' => ['nullable', 'string', 'max:120'],
             'min_rating' => ['nullable', 'numeric', 'between:0,5'],
             'max_price' => ['nullable', 'numeric', 'min:0', 'max:999999'],

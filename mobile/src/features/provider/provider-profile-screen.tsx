@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { LanguageSelector } from '@/language-selector';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,6 +10,7 @@ import { AppPage, EmptyState } from '@/components/app-page';
 import { FilterPill, SectionHeading } from '@/components/customer-ui';
 import { LocalProUser, useAuth } from '@/features/auth/auth-context';
 import { useApiData } from '@/features/shared/use-api-data';
+import { usePlatformConfig } from '@/features/shared/use-platform-config';
 import { ApiError, apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 
@@ -36,6 +39,7 @@ export default function ProviderProfileScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ section?: string }>();
   const { user, token, signOut, updateUser } = useAuth();
+  const { config, error: configError } = usePlatformConfig();
   const [section, setSection] = useState<Section>('profile');
   const { data, loading, error, reload } = useApiData<{ profile: Profile }>('/api/mobile/provider/profile');
   const { data: reviewData, loading: reviewsLoading, error: reviewsError, reload: reloadReviews } = useApiData<ReviewData>('/api/mobile/provider/reviews');
@@ -62,6 +66,11 @@ export default function ProviderProfileScreen() {
     setServiceMode(profile.service_mode ?? 'both'); setPrice(profile.starting_price == null ? '' : String(profile.starting_price));
     setAccepting(profile.accepting_requests); setDays(profile.availability?.days ?? []); setStart(profile.availability?.start ?? ''); setEnd(profile.availability?.end ?? '');
   }, [profile]);
+  useEffect(() => {
+    if (!config?.cities.length || config.cities.includes(city)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep the editable provider location within configured areas.
+    setCity(config.cities[0]);
+  }, [config, city]);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the profile tab selected by dashboard navigation.
   useEffect(() => { if (params.section === 'availability' || params.section === 'reviews' || params.section === 'verification') setSection(params.section); }, [params.section]);
   useEffect(() => {
@@ -92,6 +101,7 @@ export default function ProviderProfileScreen() {
 
   const saveProfile = async () => {
     if (!token) return;
+    if (!config || configError || !config.cities.includes(city)) { setNotice('Service area settings are unavailable. Refresh and try again.'); return; }
     const experienceYears = years.trim() ? Number(years) : null;
     const startingPrice = price.trim() ? Number(price) : null;
     if (!name.trim()) { setNotice('Add the name customers should see on your profile.'); return; }
@@ -99,12 +109,18 @@ export default function ProviderProfileScreen() {
     if (startingPrice !== null && (!Number.isFinite(startingPrice) || startingPrice < 0 || startingPrice > 999999)) { setNotice('Enter a starting price from GH₵ 0 to GH₵ 999,999, or leave it blank for quotes.'); return; }
     setBusy(true); setNotice('');
     try {
-      const response = await apiRequest<{ message: string; profile: Profile }>('/api/mobile/provider/profile', { method: 'PATCH', body: JSON.stringify({
+      const response = await apiRequest<{ message: string; profile?: Profile; phone_verification_required?: boolean; challenge_token?: string | null; phone?: string }>('/api/mobile/provider/profile', { method: 'PATCH', body: JSON.stringify({
         name: name.trim(), phone: phone.trim() || null, bio: bio.trim() || null, years_experience: experienceYears,
         experience_summary: experience.trim() || null, city, service_area: area.trim() || null, location_address: address.trim() || null,
         service_mode: serviceMode, starting_price: startingPrice,
       }) }, token);
-      updateUser({ ...user, name: response.profile.name, phone: response.profile.phone, city: response.profile.city } as LocalProUser);
+      if (response.phone_verification_required) {
+        if (!response.challenge_token) throw new Error('Your profile was saved, but we could not start phone verification. Please try again.');
+        setEditing(false);
+        router.push({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone ?? phone, phoneChange: '1' } });
+        return;
+      }
+      if (response.profile) updateUser({ ...user, name: response.profile.name, phone: response.profile.phone, city: response.profile.city } as LocalProUser);
       setEditing(false); setNotice(response.message); await reload();
     } catch (cause) { setNotice(cause instanceof ApiError ? Object.values(cause.errors).flat()[0] ?? cause.message : cause instanceof Error ? cause.message : 'Could not save profile.'); }
     finally { setBusy(false); }
@@ -165,6 +181,7 @@ export default function ProviderProfileScreen() {
   const directions = () => { const destination = profile?.location_address ? `${profile.location_address}, ${profile.city}, ${profile.region}, Ghana` : `${profile?.city}, ${profile?.region}, Ghana`; void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`); };
 
   return <AppPage title="Your provider profile" subtitle="Shape your public profile, manage your working hours and see customer feedback." loading={loading && !data} error={error} onRefresh={() => { void reload(); void reloadReviews(); void reloadVerifications(); }}>
+    <LanguageSelector />
     <View style={styles.cover}><View style={styles.coverOrb} /><View style={styles.identity}><View style={styles.avatar}><Text style={styles.initial}>{(profile?.name ?? user?.name ?? 'P').charAt(0).toUpperCase()}</Text></View><View style={styles.identityCopy}><Text style={styles.providerName}>{profile?.name ?? user?.name}</Text><Text style={styles.profession}>{profile?.profession ?? user?.profession}  ·  {profile?.city ?? user?.city}, Volta Region</Text><View style={[styles.verification, profile?.verification_status === 'approved' ? styles.verified : styles.pending]}><Text style={styles.verificationText}>{profile?.verification_status === 'approved' ? '✓ Verified professional' : '◷ Verification pending'}</Text></View></View></View>
       <View style={styles.ratingLine}><Text style={styles.rating}>★ {Number(profile?.rating ?? 0).toFixed(1)}</Text><Text style={styles.ratingSub}>{profile?.review_count ?? 0} customer reviews</Text><Pressable onPress={directions} style={styles.mapButton}><Text style={styles.mapText}>⌖ Location</Text></Pressable></View></View>
     <View style={styles.shortcuts}>{[{ icon: '▤', label: 'Requests', route: '/requests' }, { icon: '⚒', label: 'Services', route: '/provider-services' }, { icon: 'GH₵', label: 'Earnings', route: '/earnings' }].map((item) => <Pressable key={item.label} onPress={() => router.push(item.route as '/requests' | '/provider-services' | '/earnings')} style={styles.shortcut}><Text style={styles.shortcutIcon}>{item.icon}</Text><Text style={styles.shortcutLabel}>{item.label}</Text></Pressable>)}</View>
@@ -174,7 +191,7 @@ export default function ProviderProfileScreen() {
       {editing ? <>
         <View style={styles.photoRow}>{profile?.photo_url ? <Image source={{ uri: profile.photo_url }} style={styles.photoPreview} /> : <View style={styles.photoPlaceholder}><Text style={styles.photoPlaceholderText}>{(profile?.name ?? 'P').charAt(0)}</Text></View>}<View style={styles.photoCopy}><Text style={styles.photoTitle}>Profile photo</Text><Text style={styles.photoHint}>JPG, PNG or WebP · up to 2 MB</Text><Pressable disabled={uploading} onPress={() => void chooseProfilePhoto()} style={styles.photoButton}>{uploading ? <ActivityIndicator color={colors.blue} size="small" /> : <Text style={styles.photoButtonText}>Choose photo</Text>}</Pressable></View></View>
         <Field label="Display name" value={name} onChangeText={setName} /><Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" /><Field label="About your work" value={bio} onChangeText={setBio} multiline /><Field label="Years of experience" value={years} onChangeText={setYears} keyboardType="number-pad" /><Field label="Experience and training" value={experience} onChangeText={setExperience} multiline />
-        <Text style={styles.fieldLabel}>Main town</Text><View style={styles.chips}>{['Ho', 'Hohoe', 'Keta', 'Aflao'].map((item) => <FilterPill key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</View>
+        <Text style={styles.fieldLabel}>Main town</Text>{configError ? <Text style={styles.errorText}>Could not load service areas: {configError}</Text> : null}<View style={styles.chips}>{(config?.cities ?? []).map((item) => <FilterPill key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</View>
         <Field label="Communities served" value={area} onChangeText={setArea} placeholder="Ho and nearby communities" /><Field label="Business landmark or public address" value={address} onChangeText={setAddress} placeholder="Optional; only add a public location" />
         <Text style={styles.fieldLabel}>Where you work</Text><View style={styles.chips}>{([{ key: 'both', label: 'Both locations' }, { key: 'customer_location', label: 'Travel to customers' }, { key: 'provider_location', label: 'Customers visit me' }] as const).map((item) => <FilterPill key={item.key} label={item.label} selected={serviceMode === item.key} onPress={() => setServiceMode(item.key)} />)}</View>
         <Field label="Starting price (GH₵)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />

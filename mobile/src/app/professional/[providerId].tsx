@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppPage, EmptyState } from '@/components/app-page';

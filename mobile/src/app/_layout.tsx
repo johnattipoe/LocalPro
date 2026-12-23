@@ -7,28 +7,32 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { AuthProvider, storePushToken, useAuth } from '@/features/auth/auth-context';
 import { apiRequest } from '@/services/api/client';
+import { LanguageProvider } from '@/language-context';
 
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <PushRegistration />
-      <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="register" />
-        <Stack.Screen name="forgot-password" />
-        <Stack.Screen name="reset-password" />
-        <Stack.Screen name="account" />
-        <Stack.Screen name="security" />
-        <Stack.Screen name="notifications" />
-        <Stack.Screen name="payments" />
-        <Stack.Screen name="payment-result" />
-        <Stack.Screen name="professional/[providerId]" />
-      </Stack>
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <PushRegistration />
+        <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="login" />
+          <Stack.Screen name="register" />
+          <Stack.Screen name="verify-phone" />
+          <Stack.Screen name="forgot-password" />
+          <Stack.Screen name="reset-password" />
+          <Stack.Screen name="account" />
+          <Stack.Screen name="security" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="payments" />
+          <Stack.Screen name="payment-result" />
+          <Stack.Screen name="professional/[providerId]" />
+        </Stack>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 

@@ -10,7 +10,7 @@
             <p>From home repairs to personal care, start with the kind of help you need. Browse local service categories, then compare professional profiles and discuss the job directly.</p>
             <div class="services-explore-actions">
                 <a class="button" href="{{ route('professionals.index') }}">Find a professional <i data-lucide="arrow-right" aria-hidden="true"></i></a>
-                <a class="services-provider-link" href="{{ route('providers.register') }}">Offer a service <i data-lucide="briefcase-business" aria-hidden="true"></i></a>
+                <a class="services-provider-link" href="{{ route('providers.register') }}" data-open-auth="register" data-auth-role="provider">Offer a service <i data-lucide="briefcase-business" aria-hidden="true"></i></a>
             </div>
         </div>
         <aside class="services-explore-aside" aria-label="A simple way to find local help">
@@ -25,7 +25,7 @@
 
     <nav class="services-town-links" aria-label="Find professionals by town">
         <div><span class="services-town-label">START NEAR YOU</span><strong>Browse professionals by town</strong></div>
-        <div class="services-town-list">@foreach(['Ho', 'Hohoe', 'Keta', 'Aflao'] as $town)
+        <div class="services-town-list">@foreach($supportedCities as $town)
             <a href="{{ route('professionals.index', ['city' => $town]) }}"><i data-lucide="map-pin" aria-hidden="true"></i>{{ $town }}<i data-lucide="arrow-right" aria-hidden="true"></i></a>
         @endforeach</div>
     </nav>

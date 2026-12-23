@@ -20,10 +20,9 @@
                 <div class="form-row">
                     <label for="city">Where is the job?</label>
                     <select id="city" name="city" required>
-                        <option value="Ho" @selected(old('city', auth()->user()->city ?: 'Ho') === 'Ho')>Ho</option>
-                        <option value="Hohoe" @selected(old('city') === 'Hohoe')>Hohoe</option>
-                        <option value="Keta" @selected(old('city') === 'Keta')>Keta</option>
-                        <option value="Aflao" @selected(old('city') === 'Aflao')>Aflao</option>
+                        @foreach($supportedCities as $city)
+                            <option value="{{ $city }}" @selected(old('city', auth()->user()->city ?: ($supportedCities[0] ?? '')) === $city)>{{ $city }}</option>
+                        @endforeach
                     </select>
                     @error('city')<small class="error-message">{{ $message }}</small>@enderror
                 </div>

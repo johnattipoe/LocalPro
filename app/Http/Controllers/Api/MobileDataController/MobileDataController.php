@@ -21,6 +21,9 @@ use App\Services\NotificationService\NotificationService;
 use App\Services\PayoutService\PayoutService;
 use App\Services\PaymentService\PaymentService;
 use App\Services\ProviderVerificationService\ProviderVerificationService;
+use App\Services\PhoneVerificationService\GhanaPhoneNumber;
+use App\Services\PhoneVerificationService\PhoneVerificationService;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +66,7 @@ class MobileDataController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'category' => ['nullable', 'string', 'max:120'],
-            'city' => ['nullable', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['nullable', app(PlatformSettings::class)->cityRule()],
         ]);
 
         $providers = $this->approvedProviders()
@@ -141,7 +144,7 @@ class MobileDataController extends Controller
             'provider_profile_id' => ['required', 'integer', 'exists:provider_profiles,id'],
             'service_category_id' => ['nullable', 'integer', 'exists:service_categories,id'],
             'description' => ['required', 'string', 'min:10', 'max:4000'],
-            'city' => ['required', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['required', app(PlatformSettings::class)->cityRule()],
             'address' => ['nullable', 'string', 'max:255'],
             'preferred_at' => ['nullable', 'date', 'after:now'],
         ]);
@@ -364,15 +367,41 @@ class MobileDataController extends Controller
         return response()->json(['user' => $this->customerPayload($user)]);
     }
 
-    public function updateCustomerProfile(Request $request): JsonResponse
+    public function updateCustomerProfile(Request $request, PhoneVerificationService $verification): JsonResponse
     {
         $user = $this->requireRole($request, 'customer');
+        $normalizedPhone = filled($request->input('phone'))
+            ? GhanaPhoneNumber::normalize((string) $request->input('phone'))
+            : null;
+        if ($normalizedPhone) {
+            $request->merge(['phone' => $normalizedPhone]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:32'],
-            'city' => ['nullable', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['nullable', app(PlatformSettings::class)->cityRule()],
         ]);
+        if (filled($request->input('phone')) && ! $normalizedPhone) {
+            return response()->json(['message' => 'Enter a valid Ghanaian mobile number.'], 422);
+        }
+        if ($normalizedPhone) {
+            $request->validate(['phone' => [Rule::unique('users', 'phone')->ignore($user->id)]]);
+        }
+        unset($data['phone']);
         $user->update($data);
+
+        if ($normalizedPhone && $normalizedPhone !== $user->phone) {
+            $result = $verification->send($user, $normalizedPhone, 'phone_change');
+
+            return response()->json([
+                'message' => $result['success']
+                    ? 'Verify the code sent to your new phone number.'
+                    : ($result['error'] ?? 'We could not send your verification code.'),
+                'phone_verification_required' => true,
+                'challenge_token' => $result['challenge_token'] ?? null,
+                'phone' => $normalizedPhone,
+            ], 202);
+        }
 
         return response()->json(['message' => 'Your profile has been updated.', 'user' => $this->customerPayload($user->fresh())]);
     }
@@ -407,15 +436,17 @@ class MobileDataController extends Controller
     {
         $user = $this->requireRole($request, 'customer');
         $reviews = Review::with(['provider.user', 'booking.serviceRequest.category'])->where('customer_id', $user->id)->latest()->paginate(20);
-        $reviewDue = ServiceRequest::with(['provider.user', 'category', 'booking'])
-            ->where('customer_id', $user->id)->where('status', 'completed')
-            ->whereHas('booking', fn ($query) => $query->whereDoesntHave('review'))->latest()->limit(30)->get();
+        $reviewDueQuery = ServiceRequest::where('customer_id', $user->id)->where('status', 'completed')
+            ->whereHas('booking', fn ($query) => $query->whereDoesntHave('review'));
+        $reviewDueCount = (clone $reviewDueQuery)->count();
+        $reviewDue = (clone $reviewDueQuery)->with(['provider.user', 'category', 'booking'])->latest()->limit(30)->get();
 
         return response()->json([
             'reviews' => $reviews->getCollection()->map(fn ($review) => ['id' => $review->id, 'request_id' => $review->booking?->serviceRequest?->id,
                 'professional' => $review->provider?->user?->name ?? 'Professional', 'service' => $review->booking?->serviceRequest?->category?->name ?? 'Service',
                 'rating' => (int) $review->rating, 'comment' => $review->comment, 'created_at' => $review->created_at?->toIso8601String()]),
             'reviews_pagination' => ['current_page' => $reviews->currentPage(), 'last_page' => $reviews->lastPage(), 'total' => $reviews->total()],
+            'review_due_count' => $reviewDueCount,
             'review_due' => $reviewDue->map(fn ($item) => ['id' => $item->id, 'professional' => $item->provider?->user?->name ?? 'Professional',
                 'service' => $item->category?->name ?? 'Service']),
         ]);
@@ -477,23 +508,52 @@ class MobileDataController extends Controller
         return response()->json(['profile' => $this->profilePayload($profile->load('user'))]);
     }
 
-    public function updateProviderAccount(Request $request): JsonResponse
+    public function updateProviderAccount(Request $request, PhoneVerificationService $verification): JsonResponse
     {
         [$user, $profile] = $this->provider($request);
+        $normalizedPhone = filled($request->input('phone'))
+            ? GhanaPhoneNumber::normalize((string) $request->input('phone'))
+            : null;
+        if ($normalizedPhone) {
+            $request->merge(['phone' => $normalizedPhone]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:32'],
             'bio' => ['nullable', 'string', 'max:2000'],
             'years_experience' => ['nullable', 'integer', 'min:0', 'max:80'],
             'experience_summary' => ['nullable', 'string', 'max:2000'],
-            'city' => ['required', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['required', app(PlatformSettings::class)->cityRule()],
             'service_area' => ['nullable', 'string', 'max:255'],
             'location_address' => ['nullable', 'string', 'max:255'],
             'service_mode' => ['required', Rule::in(['provider_location', 'customer_location', 'both'])],
             'starting_price' => ['nullable', 'numeric', 'min:0', 'max:999999'],
         ]);
-        $user->update(['name' => $data['name'], 'phone' => $data['phone'] ?? null, 'city' => $data['city']]);
-        $profile->update(collect($data)->only(['bio', 'years_experience', 'experience_summary', 'city', 'service_area', 'location_address', 'service_mode', 'starting_price'])->all());
+        if (filled($request->input('phone')) && ! $normalizedPhone) {
+            return response()->json(['message' => 'Enter a valid Ghanaian mobile number.'], 422);
+        }
+        if ($normalizedPhone) {
+            $request->validate(['phone' => [Rule::unique('users', 'phone')->ignore($user->id)]]);
+        }
+        $user->update(['name' => $data['name'], 'city' => $data['city']]);
+        $profile->update(collect($data)->only(['bio', 'years_experience', 'experience_summary', 'city', 'service_area', 'location_address', 'service_mode', 'starting_price'])->merge([
+            'region' => app(PlatformSettings::class)->get('service_region'),
+        ])->all());
+
+        if ($normalizedPhone && $normalizedPhone !== $user->phone) {
+            $result = $verification->send($user, $normalizedPhone, 'phone_change');
+
+            return response()->json([
+                'message' => $result['success']
+                    ? 'Verify the code sent to your new phone number.'
+                    : ($result['error'] ?? 'We could not send your verification code.'),
+                'phone_verification_required' => true,
+                'challenge_token' => $result['challenge_token'] ?? null,
+                'phone' => $normalizedPhone,
+                'profile' => $this->profilePayload($profile->fresh()->load('user')),
+            ], 202);
+        }
+
         return response()->json(['message' => 'Your professional profile has been updated.', 'profile' => $this->profilePayload($profile->fresh()->load('user'))]);
     }
 
@@ -666,12 +726,17 @@ class MobileDataController extends Controller
     public function conversation(Request $request, ServiceRequest $serviceRequest): JsonResponse
     {
         $user = $this->conversationParticipant($request->user(), $serviceRequest);
-        $messages = Message::with('sender')->where('service_request_id', $serviceRequest->id)->latest('id')->limit(200)->get()->sortBy('id')->values();
+        $data = $request->validate(['before_id' => ['sometimes', 'integer', 'min:1']]);
+        $query = Message::with('sender')->where('service_request_id', $serviceRequest->id);
+        if (isset($data['before_id'])) $query->where('id', '<', (int) $data['before_id']);
+        $messages = (clone $query)->latest('id')->limit(200)->get()->sortBy('id')->values();
+        $hasMoreMessages = $messages->isNotEmpty() && (clone $query)->where('id', '<', $messages->first()->id)->exists();
         Message::whereIn('id', $messages->where('recipient_id', $user->id)->pluck('id'))->whereNull('read_at')->update(['read_at' => now()]);
         $other = (int) $serviceRequest->customer_id === (int) $user->id ? $serviceRequest->provider?->user : $serviceRequest->customer;
         return response()->json([
             'conversation' => ['service_request_id' => $serviceRequest->id, 'name' => $other?->name ?? 'LocalPro member', 'service' => $serviceRequest->category?->name ?? 'Service request'],
             'messages' => $messages->map(fn ($message) => ['id' => $message->id, 'sender_id' => $message->sender_id, 'sender_name' => $message->sender_id === $user->id ? 'You' : $message->sender?->name, 'body' => $message->body, 'created_at' => $message->created_at?->toIso8601String()]),
+            'has_more_messages' => $hasMoreMessages,
         ]);
     }
 

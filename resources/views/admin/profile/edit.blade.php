@@ -68,7 +68,7 @@
                             <label for="admin-profile-city">{{ __('ui.town') }}</label>
                             <select id="admin-profile-city" name="city">
                                 <option value="">Select town</option>
-                                @foreach(['Ho', 'Hohoe', 'Keta', 'Aflao'] as $city)
+                                @foreach($supportedCities as $city)
                                     <option value="{{ $city }}" @selected(old('city', $user->city) === $city)>{{ $city }}</option>
                                 @endforeach
                             </select>

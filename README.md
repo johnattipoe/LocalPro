@@ -15,6 +15,7 @@ LocalPro is a Laravel marketplace MVP for finding trusted local service professi
 - A support inbox for account, verification, payment, safety, and booking concerns. Customers can open a linked dispute from an accepted or completed request; admins can track the case, update its status, and email a reply.
 - Provider payout requests against recorded customer payments, with administrator review and external transfer reference tracking. No bank details are collected and no transfer is sent by LocalPro.
 - Customer, provider, and admin dashboards, plus admin account, category, review, request, and payment ledger screens.
+- SMS phone verification for new accounts, with web and mobile verification flows. Existing accounts are not forced to reverify, and account features remain gated until new accounts verify.
 - SQLite is configured for local development. MySQL remains available through Laravel's database configuration for deployment.
 
 ## Run locally
@@ -34,6 +35,12 @@ For optional local Redis, start Docker Desktop and run `docker run --name localp
 Memcached is an optional cache alternative, not required alongside Redis. For local development, start it with `docker run --name localpro-memcached --restart unless-stopped --publish 127.0.0.1:11211:11211 --detach memcached:1.6-alpine`. The PHP `memcached` extension must also be installed and enabled for the PHP runtime running Laravel. After verifying it appears in `php -m`, set `MEMCACHED_HOST=127.0.0.1`, `MEMCACHED_PORT=11211`, and `CACHE_DRIVER=memcached` in `.env`, then run `php artisan config:clear`. This changes only cache storage; Redis can remain enabled for sessions. Do not select the Memcached cache driver until the PHP extension is loaded.
 
 For browser push notifications, set `VAPID_SUBJECT` to a public contact URI such as `mailto:you@example.com`, then run `php artisan webpush:generate-vapid` to generate and store a VAPID keypair in the private `.env` file. Keep `VAPID_PRIVATE_KEY` secret and do not replace keys after users subscribe unless you intend to require them to subscribe again. Push subscriptions require HTTPS in production (localhost is allowed for local development); the app uses the Web Push protocol with encrypted payloads.
+
+## SMS phone verification
+
+New accounts must verify a Ghanaian mobile number before using account features; public browsing remains available. Codes expire after 10 minutes, are limited to five attempts and five sends, and replacement numbers are not saved until verified. Existing accounts are grandfathered and do not need to verify again unless they change their phone number.
+
+Configure `SAILUP_API_KEY` and a sender ID registered with Sailup in the private `.env` (or deployment environment). The example sender is `SAILUP`; use the exact sender ID approved for your Sailup project. SMS is not sent until both settings are configured. Never commit or share the API key.
 
 ## Deploy on Render with Docker
 
@@ -58,6 +65,7 @@ The repository includes a multi-stage `Dockerfile` that installs PHP dependencie
    | `FILESYSTEM_DISK` | `r2` |
    | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_ENDPOINT` | The credentials, bucket name, and S3 endpoint from Cloudflare R2 |
    | `R2_DEFAULT_REGION` | `auto` |
+   | `SAILUP_API_KEY`, `SAILUP_SENDER` | Sailup API key and a sender ID approved for your account |
 
    Add database passwords and R2 credentials as private environment values in Render. Do not put them in this README or commit them. For Supabase, use its PostgreSQL connection URI. For Render Postgres, create the database in the same region as the web service and copy its **internal** URL.
 4. Deploy. On startup, the container runs `php artisan migrate --force`; check Render's deploy logs for migration or connection errors.
@@ -82,7 +90,7 @@ Paystack checkout is available after configuration. For local development, put a
 ## Current service boundaries
 
 - Search uses the towns and service areas entered in provider profiles; map pins and geocoding are not configured.
-- Messages and notifications are stored in the application and shown in the signed-in experience. SMS notifications use the BMS Africa API when `BMS_API_KEY` and `BMS_SENDER` are configured.
+- Messages and notifications are stored in the application and shown in the signed-in experience. SMS notifications use Sailup when `SAILUP_API_KEY` and a registered `SAILUP_SENDER` are configured. Create a project API key in the Sailup dashboard and keep it in the private `.env`; do not reuse an API key from another SMS provider.
 - Provider identity files use Laravel's private local disk. For a public deployment, configure private object storage, access controls, retention rules, and backups before accepting documents.
 - Support cases are saved for admins. Admin replies are emailed only when the configured mail transport can send them; the case is still saved if delivery fails.
 - Payout requests reserve eligible paid customer collections and are tracked for provider/admin review. The record does not itself move funds; only record a payout as paid after verifying an external transfer.

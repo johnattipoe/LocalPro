@@ -33,6 +33,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\EncryptCookies\EncryptCookies::class,
             \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
             \Illuminate\Session\Middleware\StartSession::class,
+            \App\Http\Middleware\ApplyPlatformSettings::class,
             \App\Http\Middleware\SetLocale\SetLocale::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken\VerifyCsrfToken::class,
@@ -67,5 +68,6 @@ class Kernel extends HttpKernel
         'customer' => \App\Http\Middleware\EnsureUserIsCustomer\EnsureUserIsCustomer::class,
         'provider' => \App\Http\Middleware\EnsureUserIsProvider\EnsureUserIsProvider::class,
         'admin' => \App\Http\Middleware\EnsureUserIsAdmin\EnsureUserIsAdmin::class,
+        'phone.verified' => \App\Http\Middleware\EnsurePhoneVerified\EnsurePhoneVerified::class,
     ];
 }

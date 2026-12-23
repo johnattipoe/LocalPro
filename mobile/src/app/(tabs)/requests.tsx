@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppPage, EmptyState } from '@/components/app-page';
 import { FilterPill, money, SectionHeading } from '@/components/customer-ui';
 import { useAuth } from '@/features/auth/auth-context';
+import { useLanguage } from '@/language-context';
 import { useApiData } from '@/features/shared/use-api-data';
 import { ApiError, apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
@@ -17,6 +19,7 @@ export default function RequestsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string }>();
   const { user, token } = useAuth();
+  const { t } = useLanguage();
   const provider = user?.role === 'provider';
   const requestPath = provider ? '/api/mobile/provider/requests' : '/api/mobile/customer/requests';
   const { data, loading, error, reload } = useApiData<RequestsResult>(requestPath);
@@ -84,9 +87,9 @@ export default function RequestsScreen() {
       : status === 'declined'
         ? { title: 'Decline this job?', body: 'The customer will be notified that you cannot take this request.', action: 'Decline request' }
         : { title: 'Mark this job complete?', body: 'This tells the customer the work is finished and allows them to review and pay.', action: 'Mark complete' };
-    Alert.alert(copy.title, copy.body, [
-      { text: 'Go back', style: 'cancel' },
-      { text: copy.action, style: status === 'completed' ? 'default' : 'destructive', onPress: () => { void update(item, status); } },
+    Alert.alert(t(copy.title), t(copy.body), [
+      { text: t('Go back'), style: 'cancel' },
+      { text: t(copy.action), style: status === 'completed' ? 'default' : 'destructive', onPress: () => { void update(item, status); } },
     ]);
   };
 

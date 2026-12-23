@@ -3,10 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Notifications\WelcomeNotification\WelcomeNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -30,7 +30,7 @@ class AuthenticationTest extends TestCase
 
     public function test_customer_registration_creates_an_active_account_and_opens_services(): void
     {
-        Notification::fake();
+        $this->fakeSms();
 
         $response = $this->post('/register', [
             'name' => 'Ama Kofi',
@@ -42,18 +42,23 @@ class AuthenticationTest extends TestCase
             'password_confirmation' => 'StrongPass123',
         ]);
 
-        $response->assertRedirect(route('services.index'));
+        $response->assertRedirect(route('phone.verify'));
         $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'ama@example.test', 'role' => 'customer', 'is_active' => true]);
-        $this->get(route('services.index'))->assertSuccessful()->assertSee('Your LocalPro account is ready.');
-        Notification::assertSentTo(User::where('email', 'ama@example.test')->firstOrFail(), WelcomeNotification::class, function ($notification) {
-            return $notification->toMail((object) ['name' => 'Ama Kofi'])->actionText === 'Explore services';
-        });
+        $this->assertDatabaseHas('users', [
+            'email' => 'ama@example.test',
+            'role' => 'customer',
+            'is_active' => true,
+            'phone_verification_required' => true,
+            'phone_verified' => false,
+        ]);
+        $this->get(route('phone.verify'))->assertSuccessful()->assertSee('Six-digit code');
+        $this->get(route('services.index'))->assertSuccessful();
+        $this->get(route('customer.dashboard'))->assertRedirect(route('phone.verify'));
     }
 
     public function test_provider_registration_creates_a_pending_provider_profile(): void
     {
-        Notification::fake();
+        $this->fakeSms();
 
         $response = $this->post('/register', [
             'name' => 'Kofi Mensah',
@@ -66,37 +71,32 @@ class AuthenticationTest extends TestCase
             'password_confirmation' => 'StrongPass123',
         ]);
 
-        $response->assertRedirect(route('provider.dashboard'));
+        $response->assertRedirect(route('phone.verify'));
         $this->assertAuthenticated();
         $this->assertDatabaseHas('provider_profiles', [
             'profession' => 'Plumber',
             'verification_status' => 'pending',
         ]);
-        $this->get(route('provider.dashboard'))->assertSuccessful()->assertSee('Welcome to LocalPro');
-        Notification::assertSentTo(User::where('email', 'kofi@example.test')->firstOrFail(), WelcomeNotification::class, function ($notification) {
-            return $notification->toMail((object) ['name' => 'Kofi Mensah'])->actionText === 'Complete your profile';
-        });
+        $this->get(route('provider.dashboard'))->assertRedirect(route('phone.verify'));
     }
 
-    public function test_registration_still_succeeds_when_welcome_email_delivery_fails(): void
+    public function test_registration_does_not_send_welcome_notification_before_phone_verification(): void
     {
-        Notification::fake();
-        Notification::partialMock()
-            ->shouldReceive('send')
-            ->andThrow(new \RuntimeException('Mail unavailable.'));
+        $this->fakeSms();
 
         $response = $this->post('/register', [
             'name' => 'Adjoa Mensah',
             'email' => 'adjoa@example.test',
+            'phone' => '0240000002',
             'city' => 'Ho',
             'role' => 'customer',
             'password' => 'StrongPass123',
             'password_confirmation' => 'StrongPass123',
         ]);
 
-        $response->assertRedirect(route('services.index'));
+        $response->assertRedirect(route('phone.verify'));
         $this->assertAuthenticated();
-        $this->assertDatabaseHas('users', ['email' => 'adjoa@example.test']);
+        $this->assertDatabaseHas('users', ['email' => 'adjoa@example.test', 'phone_verification_required' => true]);
     }
 
     public function test_customer_login_redirects_to_services_with_a_success_toast(): void
@@ -166,5 +166,14 @@ class AuthenticationTest extends TestCase
 
             $this->post(route('logout'));
         }
+    }
+
+    private function fakeSms(): void
+    {
+        Config::set('services.sms.api_key', 'test-key');
+        Config::set('services.sms.sender', 'SAILUP');
+        Http::fake([
+            'https://api.sailup.io/v1/sms/' => Http::response(['messages' => [['id' => 'test-message']]], 202),
+        ]);
     }
 }

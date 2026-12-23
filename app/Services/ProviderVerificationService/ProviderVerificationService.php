@@ -77,7 +77,8 @@ class ProviderVerificationService
         $this->notifications->send(
             $profile->user,
             'Provider verification ' . $status,
-            'Your LocalPro provider verification was ' . $status . '. Sign in to review your provider dashboard for next steps.'
+            'Your LocalPro provider verification was ' . $status . '. Sign in to review your provider dashboard for next steps.',
+            ['in_app', 'push'], ['path' => '/profile?section=verification']
         );
 
         try {

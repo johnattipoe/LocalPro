@@ -1,5 +1,7 @@
 import { PropsWithChildren } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, TextInputProps, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { LanguageSelector } from '@/language-selector';
 import { Image } from 'expo-image';
 
 import { colors, radius, shadow, spacing } from '@/theme/tokens';
@@ -12,6 +14,7 @@ export function AuthPage({ title, subtitle, children }: PropsWithChildren<{ titl
           <Image source={require('@/assets/images/localpro-mark.png')} style={styles.logo} contentFit="contain" />
           <View><Text style={styles.brand}>Local<Text style={styles.brandAccent}>Pro</Text></Text><Text style={styles.tagline}>TRUSTED LOCAL SERVICES</Text></View>
         </View>
+        <LanguageSelector />
         <View style={styles.card}>
           <Text style={styles.eyebrow}>YOUR LOCALPRO ACCOUNT</Text>
           <Text style={styles.title}>{title}</Text>
@@ -33,9 +36,9 @@ export function AuthField({ label, style, ...props }: TextInputProps & { label: 
   );
 }
 
-export function AuthButton({ label, busy, onPress }: { label: string; busy: boolean; onPress: () => void }) {
+export function AuthButton({ label, busy, disabled = false, onPress }: { label: string; busy: boolean; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={busy} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, busy && styles.buttonBusy]} accessibilityRole="button">
+    <Pressable onPress={onPress} disabled={busy || disabled} style={({ pressed }) => [styles.button, pressed && styles.buttonPressed, (busy || disabled) && styles.buttonBusy]} accessibilityRole="button">
       {busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.buttonText}>{label}</Text>}
     </Pressable>
   );

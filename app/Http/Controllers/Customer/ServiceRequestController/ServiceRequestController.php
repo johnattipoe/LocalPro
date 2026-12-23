@@ -77,7 +77,8 @@ class ServiceRequestController extends Controller
             $this->notifications->send(
                 $provider->user,
                 'New service request',
-                $request->user()->name . ' sent you a request for ' . $provider->profession . '.'
+                $request->user()->name . ' sent you a request for ' . $provider->profession . '.',
+                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $serviceRequest->id]
             );
 
             return $serviceRequest;

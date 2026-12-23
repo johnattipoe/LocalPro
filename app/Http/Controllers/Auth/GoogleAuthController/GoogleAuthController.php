@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Controller\Controller;
 use App\Models\ProviderProfile;
 use App\Models\User;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ class GoogleAuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback(Request $request)
+    public function callback(Request $request, PlatformSettings $settings)
     {
         try {
             $googleUser = Socialite::driver('google')->user();
@@ -60,7 +61,7 @@ class GoogleAuthController extends Controller
         $role = $request->session()->pull('google_registration_role', 'customer');
         $role = in_array($role, ['customer', 'provider'], true) ? $role : 'customer';
 
-        $user = DB::transaction(function () use ($googleUser, $googleId, $email, $role) {
+        $user = DB::transaction(function () use ($googleUser, $googleId, $email, $role, $settings) {
             $user = User::where('google_id', $googleId)->lockForUpdate()->first();
 
             if (! $user) {
@@ -72,11 +73,18 @@ class GoogleAuthController extends Controller
             }
 
             if (! $user) {
+                if (! $settings->get('registration_open')) {
+                    return ['registration_closed' => true];
+                }
+
+                $city = $settings->cities()[0];
                 $user = User::create([
                     'name' => Str::limit(trim((string) $googleUser->getName()) ?: Str::before($email, '@'), 120, ''),
                     'email' => $email,
-                    'city' => 'Ho',
+                    'city' => $city,
                     'role' => $role,
+                    'phone_verification_required' => true,
+                    'phone_verified' => false,
                     'password' => Hash::make(Str::random(64)),
                 ]);
                 $user->forceFill(['google_id' => $googleId, 'email_verified_at' => now()])->save();
@@ -85,8 +93,8 @@ class GoogleAuthController extends Controller
                     ProviderProfile::create([
                         'user_id' => $user->id,
                         'profession' => 'Other',
-                        'city' => 'Ho',
-                        'region' => 'Volta Region',
+                        'city' => $city,
+                        'region' => $settings->get('service_region'),
                         'verification_status' => 'pending',
                     ]);
                 }
@@ -101,6 +109,12 @@ class GoogleAuthController extends Controller
             return $user;
         });
 
+        if (is_array($user) && ($user['registration_closed'] ?? false)) {
+            return redirect()->route('login')->withErrors([
+                'google' => 'New account registration is temporarily closed. Existing accounts can still sign in.',
+            ]);
+        }
+
         if (! $user || ! $user->is_active) {
             return redirect()->route('login')->withErrors([
                 'google' => 'This account cannot sign in with that Google account. Please use your email and password or contact support.',
@@ -109,6 +123,10 @@ class GoogleAuthController extends Controller
 
         Auth::login($user);
         $request->session()->regenerate();
+
+        if ($user->phone_verification_required && ! $user->phone_verified) {
+            return redirect()->route('phone.verify');
+        }
 
         if ($user->role === 'admin') {
             return redirect()->route('admin.dashboard');

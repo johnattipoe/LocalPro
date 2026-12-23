@@ -26,6 +26,10 @@ class LoginController extends Controller
         }
 
         $request->session()->regenerate();
+        if ($request->user()->phone_verification_required && ! $request->user()->phone_verified) {
+            return redirect()->route('phone.verify');
+        }
+
         if ($request->user()->role === 'customer') {
             return redirect()->intended(route('services.index'))->with('auth_success', 'Welcome back, ' . $request->user()->name . '.');
         }

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 import { useRouter } from 'expo-router';
 
 import { AppPage, DataCard, EmptyState } from '@/components/app-page';
@@ -21,6 +23,7 @@ type HomeData = {
 const serviceMarks: Record<string, string> = { plumbing: '⌁', electrician: 'ϟ', electrical: 'ϟ', barber: '✂', cleaning: '✧', carpentry: '⌁', painting: '◩', mechanic: '⚙' };
 
 export default function CustomerHomeScreen() {
+  const { t } = useLanguage();
   const router = useRouter();
   const { user, token } = useAuth();
   const { data, loading, error, reload } = useApiData<HomeData>('/api/mobile/customer/home');
@@ -42,7 +45,7 @@ export default function CustomerHomeScreen() {
     finally { setSavingId(null); }
   };
 
-  return <AppPage title={`Good morning, ${user?.name.split(' ')[0] ?? 'there'}!`} subtitle="A little local help can make a big difference." loading={loading && !data} error={error} onRefresh={reload}>
+  return <AppPage title={`${t('Good morning')}, ${user?.name.split(' ')[0] ?? 'there'}!`} subtitle="A little local help can make a big difference." loading={loading && !data} error={error} onRefresh={reload}>
     <CustomerHero eyebrow="YOUR NEIGHBOURHOOD, CONNECTED" title="Find good people for the work ahead." body="Discover trusted local professionals across Ho and the Volta Region." action="Explore professionals" onAction={() => router.push('/services')} />
     <View style={styles.stats}>
       <StatCard icon="⌕" value={data?.stats.open_requests ?? 0} label="Active requests" />

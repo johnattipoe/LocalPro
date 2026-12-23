@@ -69,7 +69,10 @@
             <span class="nav-auth-mark"><img src="{{ asset('logo/localpro-mark.png') }}" alt=""></span>
             <span class="nav-auth-eyebrow">JOIN THE LOCAL COMMUNITY</span>
             <h2 id="nav-register-title">Create your account</h2>
-            <p class="nav-auth-intro">Find trusted help nearby or offer your services in the Volta Region.</p>
+            <p class="nav-auth-intro">Find trusted help nearby or offer your services in {{ $serviceRegion }}.</p>
+            @unless($registrationOpen)
+                <p class="nav-auth-intro" role="status">New account registration is temporarily paused. Please sign in or contact support.</p>
+            @else
             <form class="nav-auth-form" method="POST" action="{{ route('register.store') }}">
                 @csrf
                 <input type="hidden" name="_auth_modal" value="register">
@@ -103,7 +106,7 @@
                             <svg class="field-icon phone-field-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path fill="#34A853" d="M19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.045 15.045 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.78H4.21a2 2 0 0 0-2 2.02A17.98 17.98 0 0 0 20.19 21.8c1.1 0 2-.9 2-2v-2.55a2 2 0 0 0-1.96-1.99z"/>
                             </svg>
-                            <input type="tel" name="phone" value="{{ old('phone') }}" maxlength="32" autocomplete="tel" placeholder="024 000 0000">
+                            <input type="tel" name="phone" value="{{ old('phone') }}" maxlength="32" autocomplete="tel" placeholder="024 000 0000" required>
                         </span>
                     </label>
                 </div>
@@ -118,10 +121,9 @@
                                 <circle cx="12" cy="9" r="1.5" fill="#4285F4"/>
                             </svg>
                             <select name="city" required>
-                                <option value="Ho" @selected(old('city', 'Ho') === 'Ho')>Ho</option>
-                                <option value="Hohoe" @selected(old('city') === 'Hohoe')>Hohoe</option>
-                                <option value="Keta" @selected(old('city') === 'Keta')>Keta</option>
-                                <option value="Aflao" @selected(old('city') === 'Aflao')>Aflao</option>
+                                @foreach($supportedCities as $city)
+                                    <option value="{{ $city }}" @selected(old('city', $supportedCities[0] ?? '') === $city)>{{ $city }}</option>
+                                @endforeach
                             </select>
                         </span>
                     </label>
@@ -208,6 +210,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.95.93-1.95 1.88v2.27h3.32l-.53 3.49h-2.79V24C19.61 23.1 24 18.1 24 12.07Z"/></svg>
                 </a>
             </div>
+            @endunless
             <p class="nav-auth-switch">Already have an account? <a href="{{ route('login') }}" data-open-auth="login">Sign in</a></p>
         </div>
     </dialog>

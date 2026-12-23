@@ -40,7 +40,7 @@
                 </div>
             </header>
             <div class="account-profile-card-body">
-                @if($errors->hasAny(['name', 'email']))
+                @if($errors->hasAny(['name', 'email', 'phone']))
                     <div class="account-profile-alert is-error" role="alert">Please check your account details below and try again.</div>
                 @endif
 
@@ -57,6 +57,12 @@
                             <label for="account-email">Email address</label>
                             <input id="account-email" type="email" name="email" autocomplete="email" maxlength="255" required value="{{ old('email', $user->email) }}">
                             @error('email')<small class="account-profile-error" role="alert">{{ $message }}</small>@enderror
+                        </div>
+                        <div class="account-profile-field">
+                            <label for="account-phone">Phone number</label>
+                            <input id="account-phone" type="tel" name="phone" autocomplete="tel" maxlength="32" value="{{ old('phone', $user->phone) }}" placeholder="024 000 0000">
+                            <small>We’ll verify a new number by SMS before changing it.</small>
+                            @error('phone')<small class="account-profile-error" role="alert">{{ $message }}</small>@enderror
                         </div>
                     </div>
                     <div class="account-profile-actions">

@@ -14,24 +14,23 @@ class SmsService
         $sender = config('services.sms.sender');
 
         if (! $apiKey || ! $sender) {
-            Log::warning('SMS credentials not configured; SMS skipped.');
+            Log::warning('Sailup SMS credentials not configured; SMS skipped.');
 
             return ['success' => false, 'error' => 'SMS not configured.'];
         }
 
         try {
             $response = Http::acceptJson()
+                ->withToken($apiKey)
                 ->timeout(15)
-                ->post('https://api.mnotify.com/api/sms/quick?'.http_build_query(['key' => $apiKey]), [
-                    'recipient' => [$to],
-                    'sender' => $sender,
-                    'message' => $body,
-                    'is_schedule' => false,
-                    'schedule_date' => '',
+                ->post('https://api.sailup.io/v1/sms/', [
+                    'from' => $sender,
+                    'to' => [$to],
+                    'body' => $body,
                 ]);
 
             if (! $response->successful()) {
-                Log::error('BMS SMS API returned an unsuccessful HTTP status.', [
+                Log::error('Sailup SMS API returned an unsuccessful HTTP status.', [
                     'status' => $response->status(),
                 ]);
 
@@ -39,17 +38,18 @@ class SmsService
             }
 
             $data = $response->json();
-            if (($data['status'] ?? null) === 'success' && (string) ($data['code'] ?? '') === '2000') {
-                return ['success' => true, 'message_id' => $data['summary']['_id'] ?? null];
+            $messageId = $data['messages'][0]['id'] ?? null;
+            if (is_string($messageId) && $messageId !== '') {
+                return ['success' => true, 'message_id' => $messageId];
             }
 
-            Log::error('BMS SMS API rejected the message.', [
-                'code' => $data['code'] ?? null,
+            Log::error('Sailup SMS API returned an invalid success response.', [
+                'status' => $response->status(),
             ]);
 
             return ['success' => false, 'error' => 'SMS send failed.'];
         } catch (ConnectionException $exception) {
-            Log::error('BMS SMS connection failed.', ['exception' => get_class($exception)]);
+            Log::error('Sailup SMS connection failed.', ['exception' => get_class($exception)]);
 
             return ['success' => false, 'error' => 'SMS request failed.'];
         }

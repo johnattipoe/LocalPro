@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin\AdminProfileController;
 
 use App\Http\Controllers\Controller\Controller;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -27,7 +28,7 @@ class AdminProfileController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:180', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:32'],
-            'city' => ['nullable', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['nullable', app(PlatformSettings::class)->cityRule()],
         ]);
 
         $user->update($data);

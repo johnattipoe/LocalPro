@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 import { useRouter } from 'expo-router';
 
 import { AuthButton, AuthPage } from '@/features/auth/components/auth-ui';

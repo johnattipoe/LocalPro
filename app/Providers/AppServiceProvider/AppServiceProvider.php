@@ -13,6 +13,7 @@ use App\Mail\SendlibertyTransport;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 use App\Models\ServiceCategory;
+use App\Services\PlatformSettings\PlatformSettings;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -98,6 +99,40 @@ class AppServiceProvider extends ServiceProvider
                 'authServiceCategories',
                 ServiceCategory::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get()
             );
+        });
+
+        View::composer([
+            'auth.register.register',
+            'components.auth-modals.auth-modals',
+            'pages.home.home',
+            'services.index.index',
+            'providers.index.index',
+            'providers.index.map',
+            'customer.requests.create',
+            'customer.profile.edit',
+            'customer.dashboard',
+            'admin.profile.edit',
+            'provider.profile.edit',
+        ], function ($view) {
+            $settings = app(PlatformSettings::class);
+            $view->with([
+                'supportedCities' => $settings->cities(),
+                'registrationOpen' => (bool) $settings->get('registration_open'),
+                'supportEmail' => $settings->get('support_email'),
+                'supportPhone' => $settings->get('support_phone'),
+                'serviceRegion' => $settings->get('service_region'),
+            ]);
+        });
+
+        View::composer(['components.footer.footer', 'pages.contact.contact'], function ($view) {
+            $settings = app(PlatformSettings::class);
+            $view->with([
+                'supportedCities' => $settings->cities(),
+                'registrationOpen' => (bool) $settings->get('registration_open'),
+                'supportEmail' => $settings->get('support_email'),
+                'supportPhone' => $settings->get('support_phone'),
+                'serviceRegion' => $settings->get('service_region'),
+            ]);
         });
     }
 }

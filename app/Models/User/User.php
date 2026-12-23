@@ -27,6 +27,7 @@ class User extends Authenticatable
         'city',
         'is_active',
         'password',
+        'phone_verification_required',
     ];
 
     /**
@@ -47,6 +48,8 @@ class User extends Authenticatable
     protected $casts = [
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
+        'phone_verified' => 'boolean',
+        'phone_verification_required' => 'boolean',
     ];
 
     public function providerProfile()

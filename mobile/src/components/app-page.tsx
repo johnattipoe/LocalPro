@@ -1,5 +1,7 @@
 import { PropsWithChildren, useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
@@ -10,6 +12,7 @@ import { colors, radius, spacing } from '@/theme/tokens';
 export function AppPage({ title, subtitle, loading, error, onRefresh, children }: PropsWithChildren<{
   title: string; subtitle?: string; loading?: boolean; error?: string; onRefresh?: () => void;
 }>) {
+  const { t } = useLanguage();
   const router = useRouter();
   const { user, token, signOut } = useAuth();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -41,16 +44,16 @@ export function AppPage({ title, subtitle, loading, error, onRefresh, children }
         <View style={styles.headerMain}>
           <View style={styles.brandRow}><View style={styles.mark}><Text style={styles.markText}>⌂</Text></View><View><Text style={styles.brand}>Local<Text style={styles.pro}>Pro</Text></Text><Text style={styles.tag}>GOOD PEOPLE · GOOD WORK</Text></View></View>
           <View style={styles.headerActions}>
-            {onRefresh ? <Pressable onPress={onRefresh} style={styles.headerAction} accessibilityRole="button" accessibilityLabel="Refresh this page">{loading ? <ActivityIndicator size="small" color={colors.blue} /> : <Text style={styles.refreshText}>↻</Text>}</Pressable> : null}
-            <Pressable onPress={() => router.push('/messages')} style={styles.headerAction} accessibilityRole="button" accessibilityLabel="Open messages"><Text style={styles.actionGlyph}>✉</Text></Pressable>
-            <Pressable onPress={() => router.push('/notifications')} style={styles.headerAction} accessibilityRole="button" accessibilityLabel={`Open notifications${unreadNotifications ? `, ${unreadNotifications} unread` : ''}`}><Text style={styles.notificationGlyph}>!</Text>{unreadNotifications > 0 ? <View style={styles.notificationBadge}><Text style={styles.notificationBadgeText}>{unreadNotifications > 9 ? '9+' : unreadNotifications}</Text></View> : null}</Pressable>
-            <Pressable onPress={() => setProfileMenuOpen((open) => !open)} style={[styles.profileAction, profileMenuOpen && styles.profileActionOpen]} accessibilityRole="button" accessibilityLabel="Open account menu" accessibilityState={{ expanded: profileMenuOpen }}><Text style={styles.profileInitial}>{initials || 'U'}</Text><Text style={styles.profileChevron}>{profileMenuOpen ? '⌃' : '⌄'}</Text></Pressable>
+            {onRefresh ? <Pressable onPress={onRefresh} style={styles.headerAction} accessibilityRole="button" accessibilityLabel={t('Refresh this page')}>{loading ? <ActivityIndicator size="small" color={colors.blue} /> : <Text style={styles.refreshText}>↻</Text>}</Pressable> : null}
+            <Pressable onPress={() => router.push('/messages')} style={styles.headerAction} accessibilityRole="button" accessibilityLabel={t('Open messages')}><Text style={styles.actionGlyph}>✉</Text></Pressable>
+            <Pressable onPress={() => router.push('/notifications')} style={styles.headerAction} accessibilityRole="button" accessibilityLabel={t('Open notifications') + (unreadNotifications ? `, ${unreadNotifications} ${t('unread')}` : '')}><Text style={styles.notificationGlyph}>!</Text>{unreadNotifications > 0 ? <View style={styles.notificationBadge}><Text style={styles.notificationBadgeText}>{unreadNotifications > 9 ? '9+' : unreadNotifications}</Text></View> : null}</Pressable>
+            <Pressable onPress={() => setProfileMenuOpen((open) => !open)} style={[styles.profileAction, profileMenuOpen && styles.profileActionOpen]} accessibilityRole="button" accessibilityLabel={t('Open account menu')} accessibilityState={{ expanded: profileMenuOpen }}><Text style={styles.profileInitial}>{initials || 'U'}</Text><Text style={styles.profileChevron}>{profileMenuOpen ? '⌃' : '⌄'}</Text></Pressable>
           </View>
         </View>
         <View style={styles.headerLocation}><Text style={styles.locationPin}>⌖</Text><Text style={styles.locationText}>{user?.city ?? 'Ho'}, Volta Region</Text><View style={styles.onlineMark} /><Text style={styles.onlineText}>LOCALPRO</Text></View>
       </View>
       {profileMenuOpen ? <View style={styles.menuLayer}>
-        <Pressable style={styles.menuBackdrop} onPress={() => setProfileMenuOpen(false)} accessibilityRole="button" accessibilityLabel="Close account menu" />
+        <Pressable style={styles.menuBackdrop} onPress={() => setProfileMenuOpen(false)} accessibilityRole="button" accessibilityLabel={t('Close account menu')} />
         <View style={styles.profileMenu}>
           <View style={styles.menuIdentity}>
             <View style={styles.menuAvatar}><Text style={styles.menuInitial}>{initials || 'U'}</Text><View style={styles.avatarOnline} /></View>

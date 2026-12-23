@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AuthPage } from '@/features/auth/components/auth-ui';
 import { useAuth } from '@/features/auth/auth-context';

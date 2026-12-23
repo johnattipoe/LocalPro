@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 import { useRouter } from 'expo-router';
 import { AppPage, EmptyState } from '@/components/app-page';
 import { SectionHeading, money } from '@/components/customer-ui';

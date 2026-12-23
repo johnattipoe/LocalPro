@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f7f2">
     <meta name="description" content="Find trusted local professionals in Ho and across the Volta Region.">
-    <title>LocalPro — Good people. Good work.</title>
+    <title>{{ config('app.name') }} — Good people. Good work.</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -811,13 +811,13 @@
     <div class="top-actions">
         @include('components.language-picker.language-picker')
         <span class="location-chip">
-            <i data-lucide="map-pin" aria-hidden="true"></i> Ho, Volta Region
+            <i data-lucide="map-pin" aria-hidden="true"></i> {{ $supportedCities[0] ?? $serviceRegion }}, {{ $serviceRegion }}
         </span>
         @auth
             @include('components.navbar.account-menu')
         @else
             <a class="login-link" href="{{ route('login') }}" data-open-auth="login">{{ __('ui.log_in') }}</a>
-            <a class="button button-small" href="{{ route('register') }}" data-open-auth="register">{{ __('ui.sign_up') }}</a>
+            @if($registrationOpen)<a class="button button-small" href="{{ route('register') }}" data-open-auth="register">{{ __('ui.sign_up') }}</a>@endif
         @endauth
     </div>
 </header>
@@ -835,7 +835,7 @@
             <form class="search-panel" action="{{ route('professionals.index') }}" method="GET">
                 <label class="search-field"><i data-lucide="search" aria-hidden="true"></i><span><small>{{ __('ui.search_placeholder') }}</small><input type="search" name="q" value="{{ request('q') }}" placeholder="Try &quot;fix a leaking tap&quot;"></span></label>
                 <span class="search-divider"></span>
-                <label class="search-field search-location"><i data-lucide="map-pin" aria-hidden="true"></i><span><small>{{ __('ui.home_search_area') }}</small><select name="city"><option value="Ho" @selected(request('city', 'Ho') === 'Ho')>Ho, Volta Region</option><option value="Hohoe" @selected(request('city') === 'Hohoe')>Hohoe, Volta Region</option><option value="Keta" @selected(request('city') === 'Keta')>Keta, Volta Region</option><option value="Aflao" @selected(request('city') === 'Aflao')>Aflao, Volta Region</option></select></span></label>
+                <label class="search-field search-location"><i data-lucide="map-pin" aria-hidden="true"></i><span><small>{{ __('ui.home_search_area') }}</small><select name="city">@foreach($supportedCities as $city)<option value="{{ $city }}" @selected(request('city', $supportedCities[0] ?? '') === $city)>{{ $city }}, {{ $serviceRegion }}</option>@endforeach</select></span></label>
                 <button class="button search-button" type="submit"><i data-lucide="search" aria-hidden="true"></i>{{ __('ui.home_search_action') }}</button>
             </form>
             <div class="popular"><span>{{ __('ui.home_popular') }}</span><a href="{{ route('professionals.index', ['q' => 'Plumber', 'city' => 'Ho']) }}">Plumber</a><a href="{{ route('professionals.index', ['q' => 'Electrician', 'city' => 'Ho']) }}">Electrician</a><a href="{{ route('professionals.index', ['q' => 'AC technician', 'city' => 'Ho']) }}">AC technician</a></div>
@@ -898,7 +898,7 @@
                 <li><i data-lucide="check" aria-hidden="true"></i> Direct customer requests in your area</li>
                 <li><i data-lucide="check" aria-hidden="true"></i> Build verified reviews that stay with you</li>
             </ul>
-            <a class="button join-cta-btn" href="{{ route('register', ['role' => 'provider']) }}" data-open-auth="register" data-auth-role="provider">Become a LocalPro <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+            @if($registrationOpen)<a class="button join-cta-btn" href="{{ route('register', ['role' => 'provider']) }}" data-open-auth="register" data-auth-role="provider">Become a LocalPro <i data-lucide="arrow-right" aria-hidden="true"></i></a>@else<p role="status">New professional registrations are temporarily paused.</p>@endif
         </div>
         <div class="join-visual">
             <div class="join-card-glow"></div>

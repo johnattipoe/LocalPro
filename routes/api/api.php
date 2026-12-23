@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\PaymentController\PaymentController;
 use App\Http\Controllers\Api\MobileAuthController\MobileAuthController;
 use App\Http\Controllers\Api\MobileDataController\MobileDataController;
+use App\Http\Controllers\PhoneVerificationController\PhoneVerificationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,19 +23,25 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 });
 
 Route::prefix('mobile/auth')->group(function () {
+    Route::get('/config', [MobileAuthController::class, 'publicConfig']);
     Route::post('/register', [MobileAuthController::class, 'register'])->middleware('throttle:5,1');
     Route::post('/login', [MobileAuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/verify-phone', [PhoneVerificationController::class, 'mobileVerify'])->middleware('throttle:10,1');
+    Route::post('/resend-phone', [PhoneVerificationController::class, 'mobileResend'])->middleware('throttle:5,1');
+    Route::post('/change-phone', [PhoneVerificationController::class, 'mobileChangePhone'])->middleware('throttle:5,1');
     Route::post('/forgot-password', [MobileAuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('/reset-password', [MobileAuthController::class, 'resetPassword'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/user', [MobileAuthController::class, 'user']);
         Route::post('/logout', [MobileAuthController::class, 'logout']);
-    Route::patch('/password', [MobileDataController::class, 'changeMobilePassword'])->middleware('throttle:5,1');
+        Route::middleware('phone.verified')->group(function () {
+            Route::get('/user', [MobileAuthController::class, 'user']);
+            Route::patch('/password', [MobileDataController::class, 'changeMobilePassword'])->middleware('throttle:5,1');
+        });
     });
 });
 
-Route::prefix('mobile')->middleware('auth:sanctum')->group(function () {
+Route::prefix('mobile')->middleware(['auth:sanctum', 'phone.verified'])->group(function () {
     Route::get('/customer/home', [MobileDataController::class, 'customerHome']);
     Route::get('/customer/services', [MobileDataController::class, 'services']);
     Route::get('/customer/professionals/{providerProfile}', [MobileDataController::class, 'customerProfessional']);

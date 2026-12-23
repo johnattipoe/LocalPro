@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { AppPage, EmptyState } from '@/components/app-page';
 import { SectionHeading } from '@/components/customer-ui';
 import { useApiData } from '@/features/shared/use-api-data';
-import { apiRequest } from '@/services/api/client';
+import { API_BASE_URL, apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 
 type Notice = { id: number; title: string; body: string | null; data?: { path?: string }; read_at: string | null; created_at: string | null };
@@ -25,7 +26,10 @@ export default function NotificationsScreen() {
   useEffect(() => {
     if (!data) return;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Sync the latest notification page into local pagination state.
-    setNotifications(data.notifications);
+    setNotifications((current) => {
+      const firstPageIds = new Set(data.notifications.map((item) => item.id));
+      return [...data.notifications, ...current.filter((item) => !firstPageIds.has(item.id))];
+    });
     setNextPage(data.next_page_url);
     setMoreError('');
   }, [data]);
@@ -54,7 +58,7 @@ export default function NotificationsScreen() {
     setLoadingMore(true);
     setMoreError('');
     try {
-      const pageNumber = new URL(nextPage).searchParams.get('page');
+      const pageNumber = new URL(nextPage, API_BASE_URL).searchParams.get('page');
       if (!pageNumber) throw new Error('Could not find the next notification page.');
       const result = await apiRequest<Result>(`/api/mobile/notifications?page=${encodeURIComponent(pageNumber)}`, {}, token);
       setNotifications((current) => {
@@ -72,7 +76,7 @@ export default function NotificationsScreen() {
   const openNotification = async (item: Notice) => {
     if (!item.read_at && !(await markRead(item.id))) return;
     const path = item.data?.path;
-    if (path === '/requests' || path === '/bookings' || path === '/payments' || path === '/messages' || path === '/notifications' || (typeof path === 'string' && /^\/messages\/\d+$/.test(path))) {
+    if (path === '/requests' || path === '/bookings' || path === '/payments' || path === '/messages' || path === '/notifications' || path === '/earnings' || (typeof path === 'string' && (/^\/messages\/\d+$/.test(path) || /^\/profile(?:\?section=(?:verification|availability|reviews))?$/.test(path)))) {
       router.push(path as never);
     }
   };

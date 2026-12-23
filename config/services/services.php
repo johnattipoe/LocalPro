@@ -58,8 +58,8 @@ return [
     ],
 
     'sms' => [
-        'api_key' => env('BMS_API_KEY'),
-        'sender' => env('BMS_SENDER', 'LocalPro'),
+        'api_key' => env('SAILUP_API_KEY'),
+        'sender' => env('SAILUP_SENDER'),
     ],
 
     'push' => [

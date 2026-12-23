@@ -60,7 +60,7 @@
                 </label>
                 <label><span><i data-lucide="map-pin" aria-hidden="true"></i> Town</span>
                     <select name="city">
-                        <option value="">All towns</option>@foreach(['Ho','Hohoe','Keta','Aflao'] as $city)
+                        <option value="">All towns</option>@foreach($supportedCities as $city)
                         <option value="{{ $city }}" @selected(($filters['city'] ?? '')===$city)>{{ $city }}</option>@endforeach
                     </select>
                 </label>

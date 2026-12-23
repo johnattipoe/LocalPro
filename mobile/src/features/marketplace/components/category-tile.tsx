@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 
 import type { Category } from '@/features/marketplace/data';
 import { colors, radius } from '@/theme/tokens';

@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 import { useRouter } from 'expo-router';
 
 import { AppPage, DataCard, EmptyState } from '@/components/app-page';
@@ -16,13 +18,14 @@ type ProviderHome = {
 };
 
 export default function ProviderDashboardScreen() {
+  const { t } = useLanguage();
   const router = useRouter();
   const { user } = useAuth();
   const { data, loading, error, reload } = useApiData<ProviderHome>('/api/mobile/provider/dashboard');
   useEffect(() => { if (user?.role !== 'provider') router.replace('/login'); }, [router, user]);
   const requestCount = data?.stats.pending ?? 0;
 
-  return <AppPage title={`Good morning, ${user?.name.split(' ')[0] ?? 'professional'}!`} subtitle="Your local business, organized for a better workday." loading={loading && !data} error={error} onRefresh={reload}>
+  return <AppPage title={`${t('Good morning')}, ${user?.name.split(' ')[0] ?? 'professional'}!`} subtitle="Your local business, organized for a better workday." loading={loading && !data} error={error} onRefresh={reload}>
     <View style={styles.hero}><View style={styles.orb} /><Text style={styles.eyebrow}>YOUR LOCALPRO BUSINESS</Text><Text style={styles.heroTitle}>Good work begins with a great response.</Text><Text style={styles.heroBody}>Keep your availability current and respond to customers from one place.</Text><View style={styles.heroFooter}><View style={styles.verified}><Text style={styles.verifiedText}>{data?.profile.verification_status === 'approved' ? '✓ VERIFIED PROVIDER' : '◷ VERIFICATION PENDING'}</Text></View><Pressable onPress={() => router.push('/profile?section=availability')} style={styles.availability}><View style={[styles.dot, data?.profile.accepting_requests === false && styles.offDot]} /><Text style={styles.availabilityText}>{data?.profile.accepting_requests === false ? 'Paused' : 'Available'}</Text><Text style={styles.chevron}>›</Text></Pressable></View></View>
     <View style={styles.stats}>
       <StatCard icon="▤" tone="orange" value={data?.stats.pending ?? 0} label="New requests" />

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 
 import { AppPage } from '@/components/app-page';
 import { useAuth } from '@/features/auth/auth-context';
@@ -52,12 +54,13 @@ export default function SecurityScreen() {
 }
 
 function PasswordField({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {
+  const { t } = useLanguage();
   const [visible, setVisible] = useState(false);
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
     <View style={styles.inputRow}>
       <TextInput {...props} secureTextEntry={!visible} autoCapitalize="none" autoCorrect={false} textContentType="password" placeholderTextColor={colors.muted} style={styles.input} />
-      <Pressable accessibilityRole="button" accessibilityLabel={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`} onPress={() => setVisible((value) => !value)} style={styles.visibility}><Text style={styles.visibilityText}>{visible ? 'Hide' : 'Show'}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t(visible ? 'Hide password' : 'Show password')} onPress={() => setVisible((value) => !value)} style={styles.visibility}><Text style={styles.visibilityText}>{visible ? 'Hide' : 'Show'}</Text></Pressable>
     </View>
   </View>;
 }

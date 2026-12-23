@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { LanguageSelector } from '@/language-selector';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppPage, EmptyState } from '@/components/app-page';
 import { FilterPill, ProviderCard, SectionHeading } from '@/components/customer-ui';
 import { useAuth, LocalProUser } from '@/features/auth/auth-context';
 import { useApiData } from '@/features/shared/use-api-data';
+import { usePlatformConfig } from '@/features/shared/use-platform-config';
 import { ApiError, apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 import ProviderProfileScreen from '@/features/provider/provider-profile-screen';
@@ -13,9 +16,7 @@ import ProviderProfileScreen from '@/features/provider/provider-profile-screen';
 type CustomerProfile = { user: { id: number; name: string; email: string; phone: string | null; role: 'customer'; city: string | null; created_at: string | null } };
 type Pro = { id: number; name: string; profession: string; city: string; rating: number; review_count: number; starting_price: number | null; accepting_requests: boolean; services: { title: string }[] };
 type CustomerReview = { id: number; professional: string; service: string; rating: number; comment: string | null; created_at: string };
-type ReviewsData = { reviews: CustomerReview[]; reviews_pagination: { current_page: number; last_page: number; total: number }; review_due: { id: number; professional: string; service: string }[] };
-const cities = ['Ho', 'Hohoe', 'Keta', 'Aflao'];
-
+type ReviewsData = { reviews: CustomerReview[]; reviews_pagination: { current_page: number; last_page: number; total: number }; review_due_count: number; review_due: { id: number; professional: string; service: string }[] };
 export default function ProfileScreen() {
   const { user } = useAuth();
   return user?.role === 'provider' ? <ProviderProfileScreen /> : <CustomerProfileScreen />;
@@ -25,6 +26,7 @@ function CustomerProfileScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ section?: string }>();
   const { user, token, signOut, updateUser } = useAuth();
+  const { config, error: configError } = usePlatformConfig();
   const [section, setSection] = useState<'account' | 'favorites' | 'reviews'>(params.section === 'favorites' || params.section === 'reviews' ? params.section : 'account');
   const { data, loading, error, reload } = useApiData<CustomerProfile>('/api/mobile/customer/profile');
   const { data: favoriteData, loading: favoritesLoading, error: favoritesError, reload: reloadFavorites } = useApiData<{ professionals: Pro[] }>('/api/mobile/customer/favorites');
@@ -34,6 +36,7 @@ function CustomerProfileScreen() {
   const [loadingMoreReviews, setLoadingMoreReviews] = useState(false);
   const [moreReviewsError, setMoreReviewsError] = useState('');
   const profileUser = data?.user ?? user;
+  const reviewDueCount = reviewData?.review_due_count ?? reviewData?.review_due.length ?? 0;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -46,6 +49,11 @@ function CustomerProfileScreen() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate editable profile fields after the profile request resolves.
     setName(data.user.name); setPhone(data.user.phone ?? ''); setCity(data.user.city ?? 'Ho');
   }, [data?.user]);
+  useEffect(() => {
+    if (!config?.cities.length || config.cities.includes(city)) return;
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- Keep the editable city aligned with the configured service areas.
+    setCity(config.cities[0]);
+  }, [config, city]);
   useEffect(() => {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply a navigation tab selected by a deep link.
     if (params.section === 'account' || params.section === 'favorites' || params.section === 'reviews') setSection(params.section);
@@ -80,8 +88,14 @@ function CustomerProfileScreen() {
     if (!token) return;
     setBusy(true); setNotice('');
     try {
-      const response = await apiRequest<{ user: CustomerProfile['user']; message: string }>('/api/mobile/customer/profile', { method: 'PATCH', body: JSON.stringify({ name: name.trim(), phone: phone.trim() || null, city }) }, token);
-      updateUser({ ...user, ...response.user } as LocalProUser);
+      const response = await apiRequest<{ user?: CustomerProfile['user']; message: string; phone_verification_required?: boolean; challenge_token?: string | null; phone?: string }>('/api/mobile/customer/profile', { method: 'PATCH', body: JSON.stringify({ name: name.trim(), phone: phone.trim() || null, city }) }, token);
+      if (response.phone_verification_required) {
+        if (!response.challenge_token) throw new Error('Your profile was saved, but we could not start phone verification. Please try again.');
+        setEditing(false);
+        router.push({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone ?? phone, phoneChange: '1' } });
+        return;
+      }
+      if (response.user) updateUser({ ...user, ...response.user } as LocalProUser);
       setEditing(false); setNotice(response.message); await reload();
     } catch (cause) { setNotice(cause instanceof ApiError ? Object.values(cause.errors).flat()[0] ?? cause.message : 'Could not save your profile.'); }
     finally { setBusy(false); }
@@ -97,6 +111,7 @@ function CustomerProfileScreen() {
   };
 
   return <AppPage title="Your LocalPro profile" subtitle="Manage your details, saved professionals and reviews." loading={loading && !data} error={error} onRefresh={() => { void reload(); void reloadFavorites(); void reloadReviews(); }}>
+    <LanguageSelector />
     <View style={styles.profileCard}><View style={styles.avatar}><Text style={styles.initial}>{(profileUser?.name ?? 'U').charAt(0).toUpperCase()}</Text></View><View style={styles.profileCopy}><View style={styles.nameLine}><Text style={styles.name}>{profileUser?.name}</Text><View style={styles.customerBadge}><Text style={styles.badgeText}>CUSTOMER</Text></View></View><Text style={styles.email}>{profileUser?.email}</Text><Text style={styles.location}>⌖  {profileUser?.city ?? 'Ho'}, Volta Region</Text></View></View>
     <View style={styles.shortcutRow}>{[{ icon: '⌕', label: 'Requests', route: '/requests' }, { icon: '▦', label: 'Bookings', route: '/bookings' }, { icon: '✉', label: 'Messages', route: '/messages' }].map((item) => <Pressable key={item.label} onPress={() => router.push(item.route as '/requests' | '/bookings' | '/messages')} style={styles.shortcut}><Text style={styles.shortcutIcon}>{item.icon}</Text><Text style={styles.shortcutLabel}>{item.label}</Text></Pressable>)}</View>
     <View style={styles.segmentRail}><FilterPill label="Account" selected={section === 'account'} onPress={() => setSection('account')} /><FilterPill label={`Saved (${favoriteData?.professionals.length ?? 0})`} selected={section === 'favorites'} onPress={() => setSection('favorites')} /><FilterPill label="Reviews" selected={section === 'reviews'} onPress={() => setSection('reviews')} /></View>
@@ -106,7 +121,7 @@ function CustomerProfileScreen() {
         {editing ? <>
           <Text style={styles.label}>Full name</Text><TextInput value={name} onChangeText={setName} placeholder="Your name" style={styles.input} />
           <Text style={styles.label}>Phone number</Text><TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="Add a contact number" style={styles.input} />
-          <Text style={styles.label}>Your main service area</Text><View style={styles.cityRow}>{cities.map((item) => <FilterPill key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</View>
+          <Text style={styles.label}>Your main service area</Text>{configError ? <Text style={styles.errorText}>Could not load service areas: {configError}</Text> : null}<View style={styles.cityRow}>{(config?.cities ?? []).map((item) => <FilterPill key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</View>
           <Pressable onPress={() => void saveProfile()} disabled={busy} style={styles.saveButton}>{busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveText}>Save profile</Text>}</Pressable>
         </> : <>
           <ProfileRow label="Name" value={profileUser?.name ?? '—'} /><ProfileRow label="Email" value={profileUser?.email ?? '—'} /><ProfileRow label="Phone" value={profileUser?.phone || 'Not added yet'} /><ProfileRow label="Service area" value={`${profileUser?.city ?? 'Ho'}, Volta Region`} />
@@ -124,8 +139,8 @@ function CustomerProfileScreen() {
     </> : null}
     {section === 'reviews' ? <>
       <View style={styles.reviewBanner}><Text style={styles.reviewBannerIcon}>★</Text><View><Text style={styles.reviewBannerTitle}>{reviewData?.reviews_pagination.total ?? customerReviews.length} reviews shared</Text><Text style={styles.reviewBannerText}>Your feedback helps local professionals grow.</Text></View></View>
-      <SectionHeading title="Your feedback" action={reviewData?.review_due.length ? `${reviewData.review_due.length} to review` : undefined} onAction={() => router.push({ pathname: '/requests', params: { filter: 'completed' } })} />
-      {reviewData?.review_due.length ? <Pressable onPress={() => router.push({ pathname: '/requests', params: { filter: 'completed' } })} style={styles.reviewDue}><Text style={styles.dueIcon}>✦</Text><Text style={styles.dueText}>{reviewData.review_due.length} completed job{reviewData.review_due.length === 1 ? '' : 's'} waiting for your review.</Text><Text style={styles.dueArrow}>›</Text></Pressable> : null}
+      <SectionHeading title="Your feedback" action={reviewDueCount ? `${reviewDueCount} to review` : undefined} onAction={() => router.push({ pathname: '/requests', params: { filter: 'completed' } })} />
+      {reviewDueCount ? <Pressable onPress={() => router.push({ pathname: '/requests', params: { filter: 'completed' } })} style={styles.reviewDue}><Text style={styles.dueIcon}>✦</Text><Text style={styles.dueText}>{reviewDueCount} completed job{reviewDueCount === 1 ? '' : 's'} waiting for your review.</Text><Text style={styles.dueArrow}>›</Text></Pressable> : null}
       {reviewsError ? <Text style={styles.errorText}>{reviewsError}</Text> : null}
       {reviewsLoading && !reviewData ? <ActivityIndicator color={colors.blue} /> : null}
       {!reviewsLoading && !customerReviews.length ? <EmptyState>After a job is complete, leave a review from the Requests tab.</EmptyState> : null}

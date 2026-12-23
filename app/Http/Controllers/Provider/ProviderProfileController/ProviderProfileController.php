@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Provider\ProviderProfileController;
 
 use App\Http\Controllers\Controller\Controller;
 use App\Models\ServiceCategory;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 
@@ -20,12 +21,13 @@ class ProviderProfileController extends Controller
     {
         $profile = $request->user()->providerProfile;
         abort_unless($profile, 404);
+        $settings = app(PlatformSettings::class);
         $data = $request->validate([
             'profession' => ['required', 'string', 'max:120'],
             'bio' => ['nullable', 'string', 'max:2000'],
             'years_experience' => ['nullable', 'integer', 'min:0', 'max:80'],
             'experience_summary' => ['nullable', 'string', 'max:2000'],
-            'city' => ['required', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['required', $settings->cityRule()],
             'service_area' => ['nullable', 'string', 'max:255'],
             'location_address' => ['nullable', 'string', 'max:255'],
             'location_latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:location_longitude'],
@@ -48,6 +50,7 @@ class ProviderProfileController extends Controller
             ] : null;
         }
         unset($data['availability_days'], $data['availability_start'], $data['availability_end']);
+        $data['region'] = $settings->get('service_region');
         if ($profile->profession !== $data['profession']) {
             $data['verification_status'] = 'pending';
         }

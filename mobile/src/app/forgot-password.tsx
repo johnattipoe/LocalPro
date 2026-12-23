@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import { AuthButton, AuthField, AuthLink, AuthMessage, AuthPage } from '@/features/auth/components/auth-ui';
 import { apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();

@@ -58,12 +58,13 @@
                         <div class="account-profile-field">
                             <label for="customer-profile-phone">{{ __('ui.phone') }}</label>
                             <input id="customer-profile-phone" name="phone" maxlength="32" value="{{ old('phone', $user->phone) }}" placeholder="Your phone number">
+                            <small>A new phone number is saved after you verify it by SMS.</small>
                             @error('phone')<small class="account-profile-error" role="alert">{{ $message }}</small>@enderror
                         </div>
                         <div class="account-profile-field">
                             <label for="customer-profile-city">{{ __('ui.town') }}</label>
                             <select id="customer-profile-city" name="city">
-                                @foreach(['Ho', 'Hohoe', 'Keta', 'Aflao'] as $city)
+                                @foreach($supportedCities as $city)
                                     <option value="{{ $city }}" @selected(old('city', $user->city) === $city)>{{ $city }}</option>
                                 @endforeach
                             </select>

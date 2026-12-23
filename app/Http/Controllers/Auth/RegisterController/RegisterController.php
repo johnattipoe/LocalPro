@@ -6,42 +6,62 @@ use App\Http\Controllers\Controller\Controller;
 use App\Models\ProviderProfile;
 use App\Models\ServiceCategory;
 use App\Models\User;
-use App\Notifications\WelcomeNotification\WelcomeNotification;
+use App\Services\PhoneVerificationService\GhanaPhoneNumber;
+use App\Services\PhoneVerificationService\PhoneVerificationService;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
-use Throwable;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class RegisterController extends Controller
 {
     public function create()
     {
-        return view('auth.register.register', ['categories' => ServiceCategory::where('is_active', true)->orderBy('sort_order')->get()]);
+        $settings = app(PlatformSettings::class);
+
+        return view('auth.register.register', [
+            'categories' => ServiceCategory::where('is_active', true)->orderBy('sort_order')->get(),
+            'registrationOpen' => $settings->get('registration_open'),
+        ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, PhoneVerificationService $verification)
     {
+        if (! app(PlatformSettings::class)->get('registration_open')) {
+            return back()->withErrors(['registration' => 'New account registration is temporarily closed. Please try again later.'])->withInput();
+        }
+
+        $normalizedPhone = GhanaPhoneNumber::normalize((string) $request->input('phone', ''));
+        if ($normalizedPhone) {
+            $request->merge(['phone' => $normalizedPhone]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:180', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'city' => ['required', 'in:Ho,Hohoe,Keta,Aflao'],
+            'phone' => ['required', 'string', 'max:20', Rule::unique('users', 'phone')],
+            'city' => ['required', app(PlatformSettings::class)->cityRule()],
             'role' => ['required', 'in:customer,provider'],
             'profession' => ['required_if:role,provider', 'nullable', 'string', 'max:120'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
+        if (! $normalizedPhone) {
+            return back()->withErrors(['phone' => 'Enter a valid Ghanaian mobile number.'])->withInput();
+        }
 
-        $user = DB::transaction(function () use ($data) {
+        $settings = app(PlatformSettings::class);
+        $user = DB::transaction(function () use ($data, $normalizedPhone, $settings) {
             $user = User::create([
-                'name' => $data['name'], 'email' => $data['email'], 'phone' => $data['phone'] ?? null,
+                'name' => $data['name'], 'email' => $data['email'], 'phone' => $normalizedPhone,
                 'city' => $data['city'], 'role' => $data['role'], 'is_active' => true,
+                'phone_verified' => false, 'phone_verification_required' => true,
                 'password' => Hash::make($data['password']),
             ]);
 
             if ($data['role'] === 'provider') {
                 ProviderProfile::create([
                     'user_id' => $user->id, 'profession' => $data['profession'], 'city' => $data['city'],
-                    'region' => 'Volta Region', 'verification_status' => 'pending',
+                    'region' => $settings->get('service_region'), 'verification_status' => 'pending',
                 ]);
             }
 
@@ -49,15 +69,14 @@ class RegisterController extends Controller
         });
 
         auth()->login($user);
-        try {
-            $user->notify(new WelcomeNotification($user->role));
-        } catch (Throwable $exception) {
-            report($exception);
+        $request->session()->regenerate();
+        $result = $verification->send($user, $normalizedPhone, 'signup');
+        if (! empty($result['challenge_token'])) {
+            $request->session()->put('phone_verification_token', $result['challenge_token']);
         }
 
-        $destination = $user->role === 'provider' ? route('provider.dashboard') : route('services.index');
-        return redirect()->to($destination)->with('auth_success', $user->role === 'provider'
-            ? 'Your account is ready. Complete verification to appear in local searches.'
-            : 'Your LocalPro account is ready.');
+        return redirect()->route('phone.verify')->with('phone_verification_message', $result['success']
+            ? 'A verification code has been sent to your phone.'
+            : ($result['error'] ?? 'We could not send your verification code. You can try again below.'));
     }
 }

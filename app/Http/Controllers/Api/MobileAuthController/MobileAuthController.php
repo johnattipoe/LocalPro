@@ -6,37 +6,65 @@ use App\Http\Controllers\Controller\Controller;
 use App\Models\ProviderProfile;
 use App\Models\User;
 use App\Notifications\MobileResetPasswordNotification\MobileResetPasswordNotification;
+use App\Services\PhoneVerificationService\GhanaPhoneNumber;
+use App\Services\PhoneVerificationService\PhoneVerificationService;
+use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\Rule;
 use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class MobileAuthController extends Controller
 {
-    public function register(Request $request)
+    public function publicConfig(PlatformSettings $settings)
     {
+        return response()->json([
+            'app_name' => $settings->get('app_name'),
+            'cities' => $settings->cities(),
+            'registration_open' => (bool) $settings->get('registration_open'),
+            'currency' => $settings->get('currency'),
+        ]);
+    }
+
+    public function register(Request $request, PhoneVerificationService $verification)
+    {
+        if (! app(PlatformSettings::class)->get('registration_open')) {
+            return response()->json(['message' => 'New account registration is temporarily closed. Please try again later.'], 403);
+        }
+
+        $normalizedPhone = GhanaPhoneNumber::normalize((string) $request->input('phone', ''));
+        if ($normalizedPhone) {
+            $request->merge(['phone' => $normalizedPhone]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:180', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'city' => ['required', 'in:Ho,Hohoe,Keta,Aflao'],
+            'phone' => ['required', 'string', 'max:20', Rule::unique('users', 'phone')],
+            'city' => ['required', app(PlatformSettings::class)->cityRule()],
             'role' => ['required', 'in:customer,provider'],
             'profession' => ['required_if:role,provider', 'nullable', 'string', 'max:120'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
+        if (! $normalizedPhone) {
+            return response()->json(['message' => 'Enter a valid Ghanaian mobile number.'], 422);
+        }
 
-        [$user, $token] = DB::transaction(function () use ($data) {
+        $settings = app(PlatformSettings::class);
+        $user = DB::transaction(function () use ($data, $normalizedPhone, $settings) {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => strtolower($data['email']),
-                'phone' => $data['phone'] ?? null,
+                'phone' => $normalizedPhone,
                 'city' => $data['city'],
                 'role' => $data['role'],
                 'is_active' => true,
+                'phone_verified' => false,
+                'phone_verification_required' => true,
                 'password' => Hash::make($data['password']),
             ]);
 
@@ -45,22 +73,28 @@ class MobileAuthController extends Controller
                     'user_id' => $user->id,
                     'profession' => $data['profession'],
                     'city' => $data['city'],
-                    'region' => 'Volta Region',
+                    'region' => $settings->get('service_region'),
                     'verification_status' => 'pending',
                 ]);
             }
 
-            return [$user, $user->createToken('localpro-mobile')->plainTextToken];
+            return $user;
         });
+        $result = $verification->send($user, $normalizedPhone, 'signup');
 
         return response()->json([
-            'message' => 'Your LocalPro account is ready.',
-            'token' => $token,
+            'message' => $result['success']
+                ? 'Enter the verification code sent to your phone.'
+                : ($result['error'] ?? 'Your account is pending phone verification.'),
+            'verification_required' => true,
+            'challenge_token' => $result['challenge_token'] ?? null,
+            'phone' => $normalizedPhone,
+            'sms_sent' => $result['success'],
             'user' => $this->userPayload($user),
-        ], 201);
+        ], 202);
     }
 
-    public function login(Request $request)
+    public function login(Request $request, PhoneVerificationService $verification)
     {
         $credentials = $request->validate([
             'email' => ['required', 'email', 'max:180'],
@@ -73,6 +107,22 @@ class MobileAuthController extends Controller
         }
         if (! $user->is_active) {
             return response()->json(['message' => 'This account is currently suspended.'], 403);
+        }
+        if ($user->phone_verification_required && ! $user->phone_verified) {
+            if (! $user->phone) {
+                return response()->json(['message' => 'Add your phone number on the LocalPro website to complete verification.'], 403);
+            }
+            $result = $verification->send($user, $user->phone, 'signup');
+
+            return response()->json([
+                'message' => $result['success']
+                    ? 'Enter the verification code sent to your phone.'
+                    : ($result['error'] ?? 'Phone verification is required.'),
+                'verification_required' => true,
+                'challenge_token' => $result['challenge_token'] ?? null,
+                'phone' => $user->phone,
+                'sms_sent' => $result['success'],
+            ]);
         }
 
         return response()->json([

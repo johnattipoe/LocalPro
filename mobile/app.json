@@ -9,7 +9,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.localpro.mobile",
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.localpro.mobile",
@@ -45,9 +48,15 @@
       ],
       "expo-secure-store"
     ],
+    "extra": {
+      "eas": {
+        "projectId": "6ba73143-34c3-4ce5-92db-2e6f16e83720"
+      }
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     }
+
   }
 }

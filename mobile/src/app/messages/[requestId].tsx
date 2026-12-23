@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ElementRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -11,19 +12,57 @@ import { apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 
 type Message = { id: number; sender_id: number; sender_name: string; body: string; created_at: string };
-type ConversationData = { conversation: { name: string; service: string }; messages: Message[] };
+type ConversationData = { conversation: { name: string; service: string }; messages: Message[]; has_more_messages: boolean };
 
 export default function ConversationScreen() {
   const params = useLocalSearchParams<{ requestId: string }>();
   const requestId = Array.isArray(params.requestId) ? params.requestId[0] : params.requestId;
+  return <ConversationThread key={requestId} requestId={requestId} />;
+}
+
+function ConversationThread({ requestId }: { requestId: string }) {
   const router = useRouter();
   const { user, token } = useAuth();
   const { data, loading, error, reload } = useApiData<ConversationData>(`/api/mobile/messages/${requestId}`);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState('');
+  const olderPagesLoaded = useRef(false);
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
   const conversationScroll = useRef<ElementRef<typeof ScrollView>>(null);
   const nearBottom = useRef(true);
+
+  useEffect(() => {
+    if (!data) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Merge live refreshes into the existing chat history.
+    setMessages(current => {
+      const merged = new Map<number, Message>();
+      [...current, ...data.messages].forEach(message => merged.set(message.id, message));
+      return [...merged.values()].sort((a, b) => a.id - b.id);
+    });
+    if (!olderPagesLoaded.current) {
+      setHasOlderMessages(data.has_more_messages);
+    }
+  }, [data]);
+
+  const loadOlderMessages = async () => {
+    if (!token || !messages.length || !hasOlderMessages || loadingOlder) return;
+    setLoadingOlder(true); setOlderError('');
+    try {
+      const result = await apiRequest<ConversationData>(`/api/mobile/messages/${requestId}?before_id=${messages[0].id}`, {}, token);
+      olderPagesLoaded.current = true;
+      setMessages(current => {
+        const merged = new Map<number, Message>();
+        [...result.messages, ...current].forEach(message => merged.set(message.id, message));
+        return [...merged.values()].sort((a, b) => a.id - b.id);
+      });
+      setHasOlderMessages(result.has_more_messages);
+    } catch (cause) { setOlderError(cause instanceof Error ? cause.message : 'Could not load older messages.'); }
+    finally { setLoadingOlder(false); }
+  };
 
   useFocusEffect(useCallback(() => {
     const timer = setInterval(() => { void reload(); }, 10000);
@@ -43,7 +82,10 @@ export default function ConversationScreen() {
   return <SafeAreaView style={styles.safe} edges={['top', 'bottom']}><KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}><Pressable onPress={() => router.back()} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable><View style={styles.avatar}><Text style={styles.initial}>{(data?.conversation.name ?? 'L').charAt(0).toUpperCase()}</Text></View><View style={styles.headerCopy}><Text style={styles.name}>{data?.conversation.name ?? 'LocalPro conversation'}</Text><Text style={styles.service}>{data?.conversation.service ?? `Service request #${requestId}`}</Text></View><View style={styles.secure}><Text style={styles.secureGlyph}>✓</Text></View></View>
     <View style={styles.requestLabel}><Text style={styles.requestLabelText}>LOCALPRO REQUEST  #{requestId}</Text><Text style={styles.secureCaption}>Private conversation</Text></View>
-    {loading && !data ? <View style={styles.center}><ActivityIndicator color={colors.blue} /></View> : error ? <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={reload}><Text style={styles.retry}>Try again</Text></Pressable></View> : <ScrollView ref={conversationScroll} style={styles.thread} contentContainerStyle={styles.threadContent} keyboardShouldPersistTaps="handled" scrollEventThrottle={100} onScroll={({ nativeEvent }) => { const remaining = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y; nearBottom.current = remaining < 100; }} onContentSizeChange={() => { if (nearBottom.current) conversationScroll.current?.scrollToEnd({ animated: true }); }}>
+    {loading && !data ? <View style={styles.center}><ActivityIndicator color={colors.blue} /></View> : error ? <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={reload}><Text style={styles.retry}>Try again</Text></Pressable></View> : <ScrollView ref={conversationScroll} style={styles.thread} contentContainerStyle={styles.threadContent} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{ minIndexForVisible: 1 }} scrollEventThrottle={100} onScroll={({ nativeEvent }) => { const remaining = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y; nearBottom.current = remaining < 100; }} onContentSizeChange={() => { if (nearBottom.current) conversationScroll.current?.scrollToEnd({ animated: true }); }}>
+      {hasOlderMessages ? <Pressable disabled={loadingOlder} onPress={() => void loadOlderMessages()} style={{ minHeight: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line }}>{loadingOlder ? <ActivityIndicator color={colors.blue} size="small" /> : <Text style={{ color: colors.blue, fontSize: 9, fontWeight: '900' }}>Load older messages</Text>}</Pressable> : null}
+      {olderError ? <Text style={styles.sendError}>{olderError}</Text> : null}
+      {messages.slice(0, Math.max(0, messages.length - (data?.messages.length ?? 0))).map((message) => { const outgoing = message.sender_id === user?.id; return <View key={message.id} style={[styles.message, outgoing ? styles.outgoing : styles.incoming]}>{!outgoing ? <Text style={styles.messageAuthor}>{message.sender_name}</Text> : null}<Text style={[styles.messageBody, outgoing && styles.outgoingBody]}>{message.body}</Text><Text style={[styles.messageTime, outgoing && styles.outgoingTime]}>{new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text></View>; })}
       {!data?.messages.length ? <EmptyState>Say hello and discuss the details of your service request here.</EmptyState> : null}
       {data?.messages.map((message) => { const outgoing = message.sender_id === user?.id; return <View key={message.id} style={[styles.message, outgoing ? styles.outgoing : styles.incoming]}>
         {!outgoing ? <Text style={styles.messageAuthor}>{message.sender_name}</Text> : null}<Text style={[styles.messageBody, outgoing && styles.outgoingBody]}>{message.body}</Text><Text style={[styles.messageTime, outgoing && styles.outgoingTime]}>{new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>

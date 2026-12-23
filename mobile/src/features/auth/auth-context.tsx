@@ -20,12 +20,24 @@ export type LocalProUser = {
 };
 
 type AuthResponse = { token: string; user: LocalProUser; message: string };
+export type PhoneVerificationRequired = {
+  verification_required: true;
+  challenge_token: string | null;
+  phone: string;
+  message: string;
+  sms_sent: boolean;
+};
+type PhoneChangeVerified = { message: string; user: LocalProUser };
+type AuthResult = AuthResponse | PhoneVerificationRequired;
 type AuthContextValue = {
   user: LocalProUser | null;
   token: string | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<AuthResponse>;
-  signUp: (details: Record<string, string>) => Promise<AuthResponse>;
+  signIn: (email: string, password: string) => Promise<AuthResult>;
+  signUp: (details: Record<string, string>) => Promise<AuthResult>;
+  verifyPhone: (challengeToken: string, code: string) => Promise<AuthResponse | PhoneChangeVerified>;
+  resendPhoneCode: (challengeToken: string) => Promise<{ message: string }>;
+  changePendingPhone: (challengeToken: string, phone: string) => Promise<{ message: string; challenge_token: string; phone: string; sms_sent: boolean }>;
   signOut: () => Promise<void>;
   updateUser: (user: LocalProUser) => void;
 };
@@ -149,18 +161,42 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
-    const response = await apiRequest<AuthResponse>('/api/mobile/auth/login', {
+    const response = await apiRequest<AuthResponse | PhoneVerificationRequired>('/api/mobile/auth/login', {
       method: 'POST', body: JSON.stringify({ email, password }),
     });
-    return saveSession(response);
+    return 'verification_required' in response ? response : saveSession(response);
   }, [saveSession]);
 
   const signUp = useCallback(async (details: Record<string, string>) => {
-    const response = await apiRequest<AuthResponse>('/api/mobile/auth/register', {
+    const response = await apiRequest<AuthResponse | PhoneVerificationRequired>('/api/mobile/auth/register', {
       method: 'POST', body: JSON.stringify(details),
     });
-    return saveSession(response);
+    return 'verification_required' in response ? response : saveSession(response);
   }, [saveSession]);
+
+  const updateUser = useCallback((nextUser: LocalProUser) => {
+    setUser(nextUser);
+    void storeCachedUser(nextUser);
+  }, []);
+
+  const verifyPhone = useCallback(async (challengeToken: string, code: string) => {
+    const response = await apiRequest<AuthResponse | PhoneChangeVerified>('/api/mobile/auth/verify-phone', {
+      method: 'POST', body: JSON.stringify({ challenge_token: challengeToken, code }),
+    });
+    if ('token' in response) return saveSession(response);
+    updateUser(response.user);
+    return response;
+  }, [saveSession, updateUser]);
+
+  const resendPhoneCode = useCallback((challengeToken: string) =>
+    apiRequest<{ message: string }>('/api/mobile/auth/resend-phone', {
+      method: 'POST', body: JSON.stringify({ challenge_token: challengeToken }),
+    }), []);
+
+  const changePendingPhone = useCallback((challengeToken: string, phone: string) =>
+    apiRequest<{ message: string; challenge_token: string; phone: string; sms_sent: boolean }>('/api/mobile/auth/change-phone', {
+      method: 'POST', body: JSON.stringify({ challenge_token: challengeToken, phone }),
+    }), []);
 
   const signOut = useCallback(async () => {
     if (token) {
@@ -175,12 +211,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(null);
   }, [token]);
 
-  const updateUser = useCallback((nextUser: LocalProUser) => {
-    setUser(nextUser);
-    void storeCachedUser(nextUser);
-  }, []);
-
-  const value = useMemo(() => ({ user, token, loading, signIn, signUp, signOut, updateUser }), [user, token, loading, signIn, signUp, signOut, updateUser]);
+  const value = useMemo(() => ({ user, token, loading, signIn, signUp, verifyPhone, resendPhoneCode, changePendingPhone, signOut, updateUser }), [user, token, loading, signIn, signUp, verifyPhone, resendPhoneCode, changePendingPhone, signOut, updateUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

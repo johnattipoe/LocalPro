@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppPage, EmptyState } from '@/components/app-page';
 import { CustomerHero, FilterPill, ProviderCard, SectionHeading } from '@/components/customer-ui';
 import { useAuth } from '@/features/auth/auth-context';
 import { useApiData } from '@/features/shared/use-api-data';
+import { usePlatformConfig } from '@/features/shared/use-platform-config';
 import { apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 
 type Pro = { id: number; name: string; profession: string; city: string; rating: number; review_count: number; starting_price: number | null; accepting_requests: boolean; services: { title: string }[]; photo_url?: string | null; location_latitude?: number | null; location_longitude?: number | null };
 type ServiceData = { categories: { id: number; name: string }[]; professionals: Pro[]; favorite_provider_ids: number[]; pagination: { total: number; current_page: number; last_page: number } };
-const cities = ['All areas', 'Ho', 'Hohoe', 'Keta', 'Aflao'];
-
 export default function ServicesScreen() {
+  const { t } = useLanguage();
   const router = useRouter();
   const params = useLocalSearchParams<{ category?: string }>();
   const initialCategory = Array.isArray(params.category) ? params.category[0] : params.category ?? '';
@@ -26,6 +28,7 @@ export default function ServicesScreen() {
   const [savingId, setSavingId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const { token } = useAuth();
+  const { config, error: configError } = usePlatformConfig();
   const path = useMemo(() => {
     const filters = [submittedQuery && `q=${encodeURIComponent(submittedQuery)}`, category && `category=${encodeURIComponent(category)}`, city && `city=${encodeURIComponent(city)}`, `page=${page}`].filter(Boolean).join('&');
     return `/api/mobile/customer/services?${filters}`;
@@ -51,17 +54,18 @@ export default function ServicesScreen() {
   };
 
   return <AppPage title="Find your professional" subtitle="Compare local professionals, check availability and contact the right person." loading={loading && !data} error={error} onRefresh={reload}>
-    <CustomerHero eyebrow="YOUR HOME. YOUR LOCAL EXPERT." title="The right help is closer than you think." body="Browse verified providers serving Ho, Hohoe, Keta and nearby communities." action="Saved professionals" onAction={() => router.push('/profile?section=favorites')} />
+    <CustomerHero eyebrow="YOUR HOME. YOUR LOCAL EXPERT." title="The right help is closer than you think." body={`${t('Browse verified providers serving')} ${config?.cities.join(', ') ?? t('your local area')}.`} action="Saved professionals" onAction={() => router.push('/profile?section=favorites')} />
     <View style={styles.searchBox}><Text style={styles.searchIcon}>⌕</Text><TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => setSubmittedQuery(query.trim())} placeholder="Try plumber, barber, or a name" placeholderTextColor={colors.muted} style={styles.input} returnKeyType="search" onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Enter') setSubmittedQuery(query.trim()); }} /><Pressable onPress={() => setSubmittedQuery(query.trim())} style={styles.searchButton}><Text style={styles.searchButtonText}>Search</Text></Pressable></View>
     <SectionHeading title="Service" />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{[{ name: 'All services' }, ...(data?.categories ?? [])].map((item) => <FilterPill key={item.name} label={item.name} selected={item.name === 'All services' ? !category : category === item.name} onPress={() => setCategory(item.name === 'All services' || category === item.name ? '' : item.name)} />)}</ScrollView>
     <SectionHeading title="Area" />
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{cities.map((item) => <FilterPill key={item} label={item} selected={(item === 'All areas' && !city) || city === item} onPress={() => setCity(item === 'All areas' || city === item ? '' : item)} />)}</ScrollView>
+    {configError ? <Text style={styles.notice}>Could not load service areas: {configError}</Text> : null}
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{['All areas', ...(config?.cities ?? [])].map((item) => <FilterPill key={item} label={item} selected={(item === 'All areas' && !city) || city === item} onPress={() => setCity(item === 'All areas' || city === item ? '' : item)} />)}</ScrollView>
     <View style={styles.resultBar}><Text style={styles.resultText}>{data?.pagination.total ?? 0} verified professionals</Text>{submittedQuery || category || city ? <Pressable onPress={() => { setQuery(''); setSubmittedQuery(''); setCategory(''); setCity(''); }}><Text style={styles.clearText}>Clear filters</Text></Pressable> : null}</View>
     {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     {!loading && !data?.professionals.length ? <EmptyState>No professionals match these filters yet. Try another service or area.</EmptyState> : null}
     {data?.professionals.map((professional) => <ProviderCard key={professional.id} provider={professional} saved={savedIds.includes(professional.id)} onSave={() => { if (savingId !== professional.id) void toggleFavorite(professional); }} onViewProfile={() => router.push({ pathname: '/professional/[providerId]', params: { providerId: String(professional.id) } } as never)} onRequest={() => router.push({ pathname: '/request-to/[providerId]', params: { providerId: String(professional.id), name: professional.name, profession: professional.profession } })} />)}
-    {data && data.pagination.last_page > 1 ? <View style={styles.pagination}><Pressable disabled={loading || page <= 1} onPress={() => setPage((current) => Math.max(1, current - 1))} style={[styles.pageButton, (loading || page <= 1) && styles.pageDisabled]}><Text style={styles.pageButtonText}>Previous</Text></Pressable><Text style={styles.pageLabel}>Page {data.pagination.current_page} of {data.pagination.last_page}</Text><Pressable disabled={loading || page >= data.pagination.last_page} onPress={() => setPage((current) => Math.min(data.pagination.last_page, current + 1))} style={[styles.pageButton, (loading || page >= data.pagination.last_page) && styles.pageDisabled]}><Text style={styles.pageButtonText}>Next</Text></Pressable></View> : null}
+    {data && data.pagination.last_page > 1 ? <View style={styles.pagination}><Pressable disabled={loading || page <= 1} onPress={() => setPage((current) => Math.max(1, current - 1))} style={[styles.pageButton, (loading || page <= 1) && styles.pageDisabled]}><Text style={styles.pageButtonText}>Previous</Text></Pressable><Text style={styles.pageLabel}>{t('Page')} {data.pagination.current_page} {t('of')} {data.pagination.last_page}</Text><Pressable disabled={loading || page >= data.pagination.last_page} onPress={() => setPage((current) => Math.min(data.pagination.last_page, current + 1))} style={[styles.pageButton, (loading || page >= data.pagination.last_page) && styles.pageDisabled]}><Text style={styles.pageButtonText}>Next</Text></Pressable></View> : null}
   </AppPage>;
 }
 

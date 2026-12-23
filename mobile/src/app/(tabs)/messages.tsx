@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { AppPage, EmptyState } from '@/components/app-page';
@@ -12,6 +14,7 @@ type Conversation = { service_request_id: number; name: string; service: string;
 type ConversationsData = { conversations: Conversation[]; pagination: { current_page: number; last_page: number; total: number } };
 
 export default function MessagesScreen() {
+  const { t } = useLanguage();
   const router = useRouter();
   const { token } = useAuth();
   const [query, setQuery] = useState('');
@@ -44,7 +47,7 @@ export default function MessagesScreen() {
   const conversations = useMemo(() => loadedConversations.filter((conversation) => `${conversation.name} ${conversation.service} ${conversation.last_message}`.toLowerCase().includes(query.toLowerCase())), [loadedConversations, query]);
   const unreadTotal = loadedConversations.reduce((sum, conversation) => sum + conversation.unread, 0);
   return <AppPage title="Your conversations" subtitle="Talk directly with the people involved in your service requests." loading={loading && !data} error={error} onRefresh={reload}>
-    <View style={styles.hero}><View style={styles.heroIcon}><Text style={styles.heroGlyph}>✉</Text></View><View style={styles.heroCopy}><Text style={styles.heroTitle}>{unreadTotal ? `${unreadTotal} unread message${unreadTotal === 1 ? '' : 's'}` : 'Your LocalPro inbox'}</Text><Text style={styles.heroBody}>Request details and messages stay together in a private conversation.</Text></View></View>
+    <View style={styles.hero}><View style={styles.heroIcon}><Text style={styles.heroGlyph}>✉</Text></View><View style={styles.heroCopy}><Text style={styles.heroTitle}>{unreadTotal ? `${unreadTotal} ${t(unreadTotal === 1 ? 'unread message' : 'unread messages')}` : t('Your LocalPro inbox')}</Text><Text style={styles.heroBody}>Request details and messages stay together in a private conversation.</Text></View></View>
     <View style={styles.search}><Text style={styles.searchGlyph}>⌕</Text><TextInput value={query} onChangeText={setQuery} placeholder="Search conversations" placeholderTextColor={colors.muted} style={styles.input} /></View>
     <View style={styles.section}><Text style={styles.sectionTitle}>Recent chats</Text><Pressable onPress={reload}><Text style={styles.refreshText}>Refresh</Text></Pressable></View>
     {!loading && !conversations.length ? <EmptyState>{query ? 'No conversations match that search.' : 'When a professional replies to one of your requests, your conversation will appear here.'}</EmptyState> : null}

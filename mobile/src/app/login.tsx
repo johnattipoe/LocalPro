@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
 import { useRouter } from 'expo-router';
 
 import { AuthButton, AuthField, AuthLink, AuthMessage, AuthPage } from '@/features/auth/components/auth-ui';
@@ -27,6 +28,11 @@ export default function LoginScreen() {
     setBusy(true);
     try {
       const response = await signIn(email.trim(), password);
+      if ('verification_required' in response) {
+        if (!response.challenge_token) throw new Error(response.message || 'Phone verification is required. Please try again shortly.');
+        router.replace({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone, message: response.message, smsSent: response.sms_sent ? '1' : '0' } });
+        return;
+      }
       router.replace(response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/account' : '/(tabs)/home');
     } catch (cause) {
       setError(errorMessage(cause));

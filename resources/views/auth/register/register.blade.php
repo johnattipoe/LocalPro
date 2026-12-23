@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#f4f8fc">
-    <title>Create Your Account | LocalPro</title>
+    <title>Create Your Account | {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@
                 <span class="register-person"><i></i><b></b><em></em></span>
                 <span class="register-laptop"><i></i><b></b></span>
             </div>
-            <span class="register-region">Made for Ho and the Volta Region</span>
+            <span class="register-region">Serving {{ $serviceRegion }}</span>
         </aside>
 
 <section class="register-form-panel" aria-labelledby="register-title">
@@ -49,7 +49,11 @@
             </header>
 
             @if(session('status'))<div class="register-flash" role="status">{{ session('status') }}</div>@endif
+            @error('registration')<div class="register-flash" role="alert">{{ $message }}</div>@enderror
 
+            @unless($registrationOpen)
+                <div class="register-flash" role="status">New account registration is temporarily paused. Please sign in or contact support.</div>
+            @else
             <form method="POST" action="{{ route('register.store') }}" class="register-form">
                 @csrf
                 <div class="register-field-grid">
@@ -84,7 +88,7 @@
                             <svg class="field-icon phone-field-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path fill="#34A853" d="M19.23 15.26l-2.54-.29a1.99 1.99 0 0 0-1.64.57l-1.84 1.84a15.045 15.045 0 0 1-6.59-6.59l1.85-1.85c.43-.43.64-1.03.57-1.64l-.29-2.52a2 2 0 0 0-1.99-1.78H4.21a2 2 0 0 0-2 2.02A17.98 17.98 0 0 0 20.19 21.8c1.1 0 2-.9 2-2v-2.55a2 2 0 0 0-1.96-1.99z"/>
                             </svg>
-                            <input id="phone" name="phone" type="tel" value="{{ old('phone') }}" maxlength="32" autocomplete="tel" placeholder="024 000 0000">
+                            <input id="phone" name="phone" type="tel" value="{{ old('phone') }}" maxlength="32" autocomplete="tel" placeholder="024 000 0000" required>
                         </div>
                     </div>
                     <div class="register-field">
@@ -96,10 +100,9 @@
                                 <circle cx="12" cy="9" r="1.5" fill="#4285F4"/>
                             </svg>
                             <select id="city" name="city" required>
-                                <option value="Ho" @selected(old('city', 'Ho') === 'Ho')>Ho</option>
-                                <option value="Hohoe" @selected(old('city') === 'Hohoe')>Hohoe</option>
-                                <option value="Keta" @selected(old('city') === 'Keta')>Keta</option>
-                                <option value="Aflao" @selected(old('city') === 'Aflao')>Aflao</option>
+                                @foreach($supportedCities as $city)
+                                    <option value="{{ $city }}" @selected(old('city', $supportedCities[0] ?? '') === $city)>{{ $city }}</option>
+                                @endforeach
                             </select>
                         </div>
                         @error('city')<small class="register-error">{{ $message }}</small>@enderror
@@ -189,6 +192,7 @@
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12.07C24 5.41 18.63 0 12 0S0 5.41 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.51c-1.49 0-1.95.93-1.95 1.88v2.27h3.32l-.53 3.49h-2.79V24C19.61 23.1 24 18.1 24 12.07Z"/></svg>
                 </a>
             </div>
+            @endunless
             <p class="register-signin-prompt">Already have an account? <a href="{{ route('login') }}">{{ __('ui.sign_in') }}</a></p>
         </section>
     </div>

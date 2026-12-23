@@ -3,6 +3,7 @@
 namespace App\Http\Requests\StoreServiceRequest;
 
 use Illuminate\Foundation\Http\FormRequest;
+use App\Services\PlatformSettings\PlatformSettings;
 
 class StoreServiceRequest extends FormRequest
 {
@@ -17,7 +18,7 @@ class StoreServiceRequest extends FormRequest
             'provider_profile_id' => ['required', 'integer', 'exists:provider_profiles,id'],
             'service_category_id' => ['nullable', 'integer', 'exists:service_categories,id'],
             'description' => ['required', 'string', 'min:15', 'max:3000'],
-            'city' => ['required', 'in:Ho,Hohoe,Keta,Aflao'],
+            'city' => ['required', app(PlatformSettings::class)->cityRule()],
             'address' => ['nullable', 'string', 'max:255'],
             'preferred_at' => ['nullable', 'date', 'after_or_equal:today'],
         ];

@@ -1,5 +1,7 @@
 import { PropsWithChildren } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { LocalizedText as Text } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 
 import { colors, shadow, spacing } from '@/theme/tokens';
 
@@ -22,6 +24,7 @@ export function ProviderCard({ provider, saved, onSave, onViewProfile, onRequest
   provider: { id: number; name: string; profession: string; city: string; rating: number; review_count: number; starting_price: number | null; accepting_requests: boolean; services?: { title: string }[]; photo_url?: string | null; location_latitude?: number | null; location_longitude?: number | null };
   saved?: boolean; onSave?: () => void; onViewProfile?: () => void; onRequest: () => void;
 }) {
+  const { t } = useLanguage();
   const directions = () => {
     const destination = provider.location_latitude != null && provider.location_longitude != null
       ? `${provider.location_latitude},${provider.location_longitude}`
@@ -32,7 +35,7 @@ export function ProviderCard({ provider, saved, onSave, onViewProfile, onRequest
     <View style={styles.proTop}>
       <View style={styles.proAvatar}>{provider.photo_url ? <Image source={{ uri: provider.photo_url }} style={styles.proAvatarImage} /> : <Text style={styles.proInitial}>{provider.name.trim().charAt(0).toUpperCase()}</Text>}</View>
       <View style={styles.proCopy}><Text style={styles.proName} numberOfLines={1}>{provider.name}</Text><Text style={styles.proTrade}>{provider.profession}  ·  {provider.city}</Text><Text style={styles.proRating}>★ {Number(provider.rating || 0).toFixed(1)}  <Text style={styles.proReviews}>({provider.review_count} reviews)</Text></Text></View>
-      {onSave ? <Pressable onPress={onSave} style={styles.saveButton} accessibilityRole="button" accessibilityLabel={saved ? 'Remove saved professional' : 'Save professional'}><Text style={[styles.saveIcon, saved && styles.savedIcon]}>{saved ? '♥' : '♡'}</Text></Pressable> : null}
+      {onSave ? <Pressable onPress={onSave} style={styles.saveButton} accessibilityRole="button" accessibilityLabel={t(saved ? 'Remove saved professional' : 'Save professional')}><Text style={[styles.saveIcon, saved && styles.savedIcon]}>{saved ? '♥' : '♡'}</Text></Pressable> : null}
     </View>
     <View style={styles.proMeta}><View style={[styles.availability, !provider.accepting_requests && styles.unavailable]}><View style={[styles.dot, !provider.accepting_requests && styles.grayDot]} /><Text style={[styles.availabilityText, !provider.accepting_requests && styles.unavailableText]}>{provider.accepting_requests ? 'Accepting requests' : 'Unavailable'}</Text></View><Text style={styles.proPrice}>{provider.starting_price == null ? 'Ask for a quote' : `From GH₵ ${Number(provider.starting_price).toFixed(0)}`}</Text></View>
     {provider.services?.length ? <Text style={styles.serviceHint} numberOfLines={1}>{provider.services.slice(0, 2).map((service) => service.title).join('  ·  ')}</Text> : null}

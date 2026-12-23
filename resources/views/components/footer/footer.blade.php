@@ -1,18 +1,23 @@
 <footer class="site-footer">
     <div class="site-footer-main">
         <div class="site-footer-intro">
-            <a class="site-footer-brand" href="{{ route('home') }}" aria-label="LocalPro home">
+            <a class="site-footer-brand" href="{{ route('home') }}" aria-label="{{ config('app.name') }} home">
                 <img class="site-footer-logo-image" src="{{ asset('logo/localpro-mark.png') }}" alt="">
-                <span class="site-footer-brand-copy"><strong>Local<span>Pro</span></strong><small>Trusted local services<br>in Ho and the Volta Region</small></span>
+                <span class="site-footer-brand-copy"><strong>{{ config('app.name') }}</strong><small>Trusted local services<br>in {{ $serviceRegion }}</small></span>
             </a>
             <p><i data-lucide="handshake" aria-hidden="true"></i> Find trusted local professionals, talk through the job, and agree on the details before work begins.</p>
-            <span class="footer-location"><i data-lucide="map-pin" aria-hidden="true"></i> Made for Ho and the Volta Region</span>
+            <span class="footer-location"><i data-lucide="map-pin" aria-hidden="true"></i> Serving {{ $serviceRegion }}</span>
             <div class="footer-service-areas" aria-label="Local service areas">
-                <span><i data-lucide="map-pin" aria-hidden="true"></i> Ho</span>
-                <span><i data-lucide="map-pin" aria-hidden="true"></i> Hohoe</span>
-                <span><i data-lucide="map-pin" aria-hidden="true"></i> Keta</span>
-                <span><i data-lucide="map-pin" aria-hidden="true"></i> Aflao</span>
+                @foreach($supportedCities as $city)
+                    <span><i data-lucide="map-pin" aria-hidden="true"></i> {{ $city }}</span>
+                @endforeach
             </div>
+            @if($supportEmail || $supportPhone)
+                <div class="footer-support-details">
+                    @if($supportEmail)<a href="mailto:{{ $supportEmail }}">{{ $supportEmail }}</a>@endif
+                    @if($supportPhone)<a href="tel:{{ $supportPhone }}">{{ $supportPhone }}</a>@endif
+                </div>
+            @endif
         </div>
 
         <nav class="site-footer-column" aria-label="Explore LocalPro">
@@ -25,8 +30,12 @@
 
         <nav class="site-footer-column" aria-label="For LocalPro members">
             <h2><i data-lucide="users-round" aria-hidden="true"></i> {{ __('ui.join_community') }}</h2>
-            <a href="{{ route('register') }}" data-open-auth="register" data-auth-role="customer"><i data-lucide="user-round" aria-hidden="true"></i> Create a customer account</a>
-            <a href="{{ route('providers.register') }}" data-open-auth="register" data-auth-role="provider"><i data-lucide="briefcase-business" aria-hidden="true"></i> Become a professional</a>
+            @if($registrationOpen)
+                <a href="{{ route('register') }}" data-open-auth="register" data-auth-role="customer"><i data-lucide="user-round" aria-hidden="true"></i> Create a customer account</a>
+                <a href="{{ route('providers.register') }}" data-open-auth="register" data-auth-role="provider"><i data-lucide="briefcase-business" aria-hidden="true"></i> Become a professional</a>
+            @else
+                <span>New registrations are temporarily paused</span>
+            @endif
             <a href="{{ route('login') }}" data-open-auth="login"><i data-lucide="log-in" aria-hidden="true"></i> {{ __('ui.log_in') }} to LocalPro</a>
         </nav>
 
@@ -40,7 +49,7 @@
     </div>
 
     <div class="site-footer-bottom">
-        <small><i data-lucide="map-pin" aria-hidden="true"></i> &#169; {{ date('Y') }} LocalPro. Connecting Ho and the Volta Region.</small>
+        <small><i data-lucide="map-pin" aria-hidden="true"></i> &#169; {{ date('Y') }} {{ config('app.name') }}. Serving {{ $serviceRegion }}.</small>
         <span class="site-footer-bottom-links">
             <a href="{{ route('privacy') }}">Privacy</a>
             <a href="{{ route('terms') }}">Terms</a>
