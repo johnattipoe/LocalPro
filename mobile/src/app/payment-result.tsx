@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/localized-text';
+import { useLanguage } from '@/language-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AuthPage } from '@/features/auth/components/auth-ui';
 import { useAuth } from '@/features/auth/auth-context';
@@ -8,6 +9,7 @@ import { apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 
 export default function PaymentResultScreen() {
+  const { t } = useLanguage();
   const params = useLocalSearchParams<{ reference?: string }>();
   const reference = Array.isArray(params.reference) ? params.reference[0] : params.reference;
   const router = useRouter();
@@ -40,7 +42,7 @@ export default function PaymentResultScreen() {
             return;
           }
           if (attempt < 4) {
-            setMessage(`Payment is still processing. Checking again (${attempt + 2} of 5)…`);
+            setMessage(`${t('Payment is still processing. Checking again')} (${attempt + 2} ${t('of')} 5)…`);
             await wait();
             if (!active) return;
           }
@@ -59,7 +61,7 @@ export default function PaymentResultScreen() {
       active = false;
       if (waitTimer) clearTimeout(waitTimer);
     };
-  }, [reference, retryKey, token]);
+  }, [reference, retryKey, t, token]);
 
   return <AuthPage title={state === 'paid' ? 'Payment confirmed' : state === 'checking' ? 'Verifying payment' : 'Payment update'} subtitle="Your payment status is checked by LocalPro’s server.">
     <View style={styles.panel}><View style={[styles.mark, state === 'paid' && styles.success]}>{state === 'checking' ? <ActivityIndicator color={colors.blue} /> : <Text style={styles.markText}>{state === 'paid' ? '✓' : '!'}</Text>}</View><Text style={styles.message}>{message}</Text>{(state === 'pending' || state === 'error') && reference && token ? <Pressable onPress={() => setRetryKey((current) => current + 1)} style={styles.retry}><Text style={styles.retryText}>Retry verification</Text></Pressable> : null}<Pressable onPress={() => router.replace('/payments')} style={styles.primary}><Text style={styles.primaryText}>View payments</Text></Pressable><Pressable onPress={() => router.replace('/requests')} style={styles.secondary}><Text style={styles.secondaryText}>Return to requests</Text></Pressable></View>
