@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { formatLocaleDate, useLanguage } from '@/language-context';
 
 import { AppPage, EmptyState } from '@/components/app-page';
 import { SectionHeading } from '@/components/customer-ui';
@@ -15,6 +16,7 @@ type Pagination = { current_page: number; last_page: number; total: number };
 type EarningsData = { total: number; available: number; verification_status: string; payments: Payment[]; payouts: Payout[]; payments_pagination: Pagination; payouts_pagination: Pagination };
 
 export default function EarningsScreen() {
+  const { locale } = useLanguage();
   const { token } = useAuth();
   const { data, loading, error, reload } = useApiData<EarningsData>('/api/mobile/provider/earnings');
   const [extraPayments, setExtraPayments] = useState<Payment[]>([]); const [extraPayouts, setExtraPayouts] = useState<Payout[]>([]);
@@ -63,13 +65,13 @@ export default function EarningsScreen() {
       <SectionHeading title="Payout history" />
       {data && payoutsPage < data.payouts_pagination.last_page ? <Pressable disabled={loadingPayouts} onPress={() => void loadMore('payouts')} style={{ minHeight: 39, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white }}>{loadingPayouts ? <ActivityIndicator color={colors.green} /> : <Text style={{ color: colors.green, fontSize: 10, fontWeight: '900' }}>Load more payout history</Text>}</Pressable> : null}
       {!loading && !data?.payouts.length && !extraPayouts.length ? <EmptyState>Payout requests you send will appear here with their review status.</EmptyState> : null}
-      {data?.payouts.map((payout) => <View key={payout.id} style={styles.rowCard}><View style={styles.payoutIcon}><Text style={styles.payoutGlyph}>↗</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>Payout request #{payout.id}</Text><Text style={styles.rowSub}>{new Date(payout.created_at).toLocaleDateString()} · {payout.status}</Text></View><Text style={styles.amount}>GH₵ {payout.amount.toFixed(2)}</Text></View>)}
-      {payouts.slice(data?.payouts.length ?? 0).map((payout) => <View key={payout.id} style={styles.rowCard}><View style={styles.payoutIcon}><Text style={styles.payoutGlyph}>↗</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>Payout request #{payout.id}</Text><Text style={styles.rowSub}>{new Date(payout.created_at).toLocaleDateString()} · {payout.status}</Text></View><Text style={styles.amount}>GH₵ {payout.amount.toFixed(2)}</Text></View>)}
+      {data?.payouts.map((payout) => <View key={payout.id} style={styles.rowCard}><View style={styles.payoutIcon}><Text style={styles.payoutGlyph}>↗</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>Payout request #{payout.id}</Text><Text style={styles.rowSub}>{formatLocaleDate(payout.created_at, locale)} · {payout.status}</Text></View><Text style={styles.amount}>GH₵ {payout.amount.toFixed(2)}</Text></View>)}
+      {payouts.slice(data?.payouts.length ?? 0).map((payout) => <View key={payout.id} style={styles.rowCard}><View style={styles.payoutIcon}><Text style={styles.payoutGlyph}>↗</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>Payout request #{payout.id}</Text><Text style={styles.rowSub}>{formatLocaleDate(payout.created_at, locale)} · {payout.status}</Text></View><Text style={styles.amount}>GH₵ {payout.amount.toFixed(2)}</Text></View>)}
       <SectionHeading title="Customer payments" />
       {data && paymentsPage < data.payments_pagination.last_page ? <Pressable disabled={loadingPayments} onPress={() => void loadMore('payments')} style={{ minHeight: 39, alignItems: 'center', justifyContent: 'center', borderRadius: 11, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white }}>{loadingPayments ? <ActivityIndicator color={colors.green} /> : <Text style={{ color: colors.green, fontSize: 10, fontWeight: '900' }}>Load more payments</Text>}</Pressable> : null}
       {!loading && !data?.payments.length && !extraPayments.length ? <EmptyState>Payments associated with your bookings will appear here after they are paid.</EmptyState> : null}
-      {data?.payments.map((payment) => <View key={payment.id} style={styles.rowCard}><View style={[styles.payoutIcon, styles.paymentIcon]}><Text style={[styles.payoutGlyph, styles.paymentGlyph]}>✓</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{payment.service}</Text><Text style={styles.rowSub}>{payment.customer} · {payment.paid_at ? new Date(payment.paid_at).toLocaleDateString() : 'Date pending'}</Text></View><Text style={styles.amount}>GH₵ {payment.amount.toFixed(2)}</Text></View>)}
-      {payments.slice(data?.payments.length ?? 0).map((payment) => <View key={payment.id} style={styles.rowCard}><View style={[styles.payoutIcon, styles.paymentIcon]}><Text style={[styles.payoutGlyph, styles.paymentGlyph]}>✓</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{payment.service}</Text><Text style={styles.rowSub}>{payment.customer} · {payment.paid_at ? new Date(payment.paid_at).toLocaleDateString() : 'Date pending'}</Text></View><Text style={styles.amount}>GH₵ {payment.amount.toFixed(2)}</Text></View>)}
+      {data?.payments.map((payment) => <View key={payment.id} style={styles.rowCard}><View style={[styles.payoutIcon, styles.paymentIcon]}><Text style={[styles.payoutGlyph, styles.paymentGlyph]}>✓</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{payment.service}</Text><Text style={styles.rowSub}>{payment.customer} · {payment.paid_at ? formatLocaleDate(payment.paid_at, locale) : 'Date pending'}</Text></View><Text style={styles.amount}>GH₵ {payment.amount.toFixed(2)}</Text></View>)}
+      {payments.slice(data?.payments.length ?? 0).map((payment) => <View key={payment.id} style={styles.rowCard}><View style={[styles.payoutIcon, styles.paymentIcon]}><Text style={[styles.payoutGlyph, styles.paymentGlyph]}>✓</Text></View><View style={styles.rowCopy}><Text style={styles.rowTitle}>{payment.service}</Text><Text style={styles.rowSub}>{payment.customer} · {payment.paid_at ? formatLocaleDate(payment.paid_at, locale) : 'Date pending'}</Text></View><Text style={styles.amount}>GH₵ {payment.amount.toFixed(2)}</Text></View>)}
       {historyError ? <Text style={{ color: '#a12b20', fontSize: 10, textAlign: 'center', padding: 8 }}>{historyError}</Text> : null}
       <Text style={styles.disclaimer}>Payout requests are reviewed by LocalPro administrators. Sending a request does not mean a transfer has been made.</Text>
     </AppPage>

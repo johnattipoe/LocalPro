@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { AppPage, EmptyState } from '@/components/app-page';
 import { FilterPill, money, SectionHeading } from '@/components/customer-ui';
 import { useAuth } from '@/features/auth/auth-context';
-import { useLanguage } from '@/language-context';
+import { formatLocaleDate, useLanguage } from '@/language-context';
 import { useApiData } from '@/features/shared/use-api-data';
 import { ApiError, apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
@@ -19,7 +19,7 @@ export default function RequestsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ filter?: string }>();
   const { user, token } = useAuth();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const provider = user?.role === 'provider';
   const requestPath = provider ? '/api/mobile/provider/requests' : '/api/mobile/customer/requests';
   const { data, loading, error, reload } = useApiData<RequestsResult>(requestPath);
@@ -151,9 +151,9 @@ export default function RequestsScreen() {
       {items.map((item) => <View key={item.id} style={styles.requestCard}>
         <View style={styles.cardTop}><View style={styles.serviceIcon}><Text style={styles.serviceGlyph}>⌁</Text></View><View style={styles.cardHeading}><Text style={styles.serviceName}>{item.service}</Text><Text style={styles.person}>{provider ? item.customer_name : item.provider_name ?? 'Waiting for a professional'}</Text></View><View style={[styles.status, item.status === 'completed' ? styles.statusGreen : item.status === 'pending' ? styles.statusAmber : item.status === 'cancelled' || item.status === 'declined' ? styles.statusGray : styles.statusBlue]}><Text style={styles.statusText}>{item.status.replace('_', ' ')}</Text></View></View>
         <Text style={styles.description} numberOfLines={3}>{item.description}</Text>
-        <View style={styles.meta}><Text style={styles.metaText}>⌖  {item.city}, Volta Region</Text><Text style={styles.metaText}>{new Date(item.created_at).toLocaleDateString()}</Text></View>
+        <View style={styles.meta}><Text style={styles.metaText}>⌖  {item.city}, Volta Region</Text><Text style={styles.metaText}>{formatLocaleDate(item.created_at, locale)}</Text></View>
         {item.address ? <Text style={styles.detailLine}>Landmark / address: {item.address}</Text> : null}
-        {item.scheduled_at || item.preferred_at ? <Text style={styles.detailLine}>{item.scheduled_at ? 'Confirmed appointment' : 'Preferred time'}: {new Date(item.scheduled_at ?? item.preferred_at ?? '').toLocaleString()}</Text> : null}
+        {item.scheduled_at || item.preferred_at ? <Text style={styles.detailLine}>{item.scheduled_at ? 'Confirmed appointment' : 'Preferred time'}: {formatLocaleDate(item.scheduled_at ?? item.preferred_at ?? '', locale, true)}</Text> : null}
         <View style={styles.footer}><Text style={styles.price}>{money(item.final_price ?? item.quoted_price)}</Text><Pressable onPress={() => router.push({ pathname: '/messages/[requestId]', params: { requestId: String(item.id) } })} style={styles.secondary}><Text style={styles.secondaryText}>Message</Text></Pressable>
           {provider && item.status === 'pending' ? <><Pressable disabled={busyId === item.id} onPress={() => confirmStatusChange(item, 'declined')} style={styles.secondary}><Text style={styles.secondaryText}>{busyId === item.id ? '…' : 'Decline'}</Text></Pressable><Pressable disabled={busyId === item.id || verificationStatus !== 'approved'} onPress={() => openProviderReply(item)} style={[styles.primary, verificationStatus !== 'approved' && styles.disabledAction]}><Text style={styles.primaryText}>{verificationStatus === 'approved' ? 'Accept' : 'Verify first'}</Text></Pressable></> : null}
           {provider && item.status === 'accepted' ? <><Pressable onPress={() => openProviderReply(item)} style={styles.secondary}><Text style={styles.secondaryText}>Quote / date</Text></Pressable><Pressable disabled={busyId === item.id} onPress={() => confirmStatusChange(item, 'completed')} style={styles.primary}><Text style={styles.primaryText}>{busyId === item.id ? '…' : 'Complete'}</Text></Pressable></> : null}

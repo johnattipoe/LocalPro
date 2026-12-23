@@ -152,9 +152,9 @@ const featureTranslations: Record<Exclude<Locale, 'en'>, Record<string, string>>
 };
 
 const contextualTranslations: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
-  ee: { of: 'le', 'your local area': 'wò nutoa', paid: 'ƒo fe', approved: 'woxɔe', rejected: 'woɖe asi le eme', reviewed: 'woakpɔe', 'Date pending': 'Ŋkeke le mɔ kpɔm' },
-  gaa: { of: 'he', 'your local area': 'bo nɔtoo', paid: 'amɛ yɛ shika', approved: 'amɛ kpɛɛ', rejected: 'amɛ yɛɛ o', reviewed: 'amɛ kpɔ', 'Date pending': 'Ŋkɛ lɛ mila' },
-  tw: { of: 'wɔ', 'your local area': 'wo mpɔtam hɔ', paid: 'wɔatua', approved: 'wɔagye atom', rejected: 'wɔapo', reviewed: 'wɔahwɛ', 'Date pending': 'Da retwɛn' },
+  ee: { of: 'le', 'your local area': 'wò nutoa', Today: 'Egbe', Tomorrow: 'Etsɔ', Yesterday: 'Etsɔxoxo', paid: 'ƒo fe', approved: 'woxɔe', rejected: 'woɖe asi le eme', reviewed: 'woakpɔe', processing: 'le edzi yim', failed: 'medze edzi o', refunded: 'woɖo ga la trɔ', confirmed: 'woxɔe ɖe dzi', in_review: 'le kpɔɖeŋu me', requested: 'wobia', 'Date pending': 'Ŋkeke le mɔ kpɔm' },
+  gaa: { of: 'he', 'your local area': 'bo nɔtoo', Today: 'Egbe', Tomorrow: 'Etsɔ', Yesterday: 'Etsɔxoxo', paid: 'amɛ yɛ shika', approved: 'amɛ kpɛɛ', rejected: 'amɛ yɛɛ o', reviewed: 'amɛ kpɔ', processing: 'lɛ adwuma', failed: 'eba yɛɛ o', refunded: 'yɛ shika lɛ bio', confirmed: 'amɛ kpɛɛ', in_review: 'amɛ kpɔ mli', requested: 'amɛ bɔ', 'Date pending': 'Ŋkɛ lɛ mila' },
+  tw: { of: 'wɔ', 'your local area': 'wo mpɔtam hɔ', Today: 'Ɛnnɛ', Tomorrow: 'Ɔkyena', Yesterday: 'Ɛnnora', paid: 'wɔatua', approved: 'wɔagye atom', rejected: 'wɔapo', reviewed: 'wɔahwɛ', processing: 'ɛrekɔ so', failed: 'antumi anyɛ', refunded: 'wɔasan de sika ama', confirmed: 'wɔasi so dua', in_review: 'wɔrehwɛ mu', requested: 'wɔabisa', 'Date pending': 'Da retwɛn' },
 };
 
 const accountFlowTranslations: Record<Exclude<Locale, 'en'>, Record<string, string>> = {
@@ -222,6 +222,23 @@ export function formatLocaleDate(value: string | Date, locale: Locale, includeTi
       ? { dateStyle: 'medium', timeStyle: 'short' }
       : { dateStyle: 'medium' }).format(date);
   }
+}
+
+export function formatLocaleTime(value: string | Date, locale: Locale): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try { return new Intl.DateTimeFormat(localeTags[locale], { timeStyle: 'short' }).format(date); }
+  catch { return new Intl.DateTimeFormat('en-GH', { timeStyle: 'short' }).format(date); }
+}
+
+export function formatLocaleWeekday(value: Date, locale: Locale): string {
+  try { return new Intl.DateTimeFormat(localeTags[locale], { weekday: 'short' }).format(value); }
+  catch { return new Intl.DateTimeFormat('en-GH', { weekday: 'short' }).format(value); }
+}
+
+export function formatLocaleMonthDay(value: Date, locale: Locale): string {
+  try { return new Intl.DateTimeFormat(localeTags[locale], { month: 'short', day: 'numeric' }).format(value); }
+  catch { return new Intl.DateTimeFormat('en-GH', { month: 'short', day: 'numeric' }).format(value); }
 }
 
 type LanguageContextValue = { locale: Locale; setLocale: (locale: Locale) => void; t: (text: string) => string };

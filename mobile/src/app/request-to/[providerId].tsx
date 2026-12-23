@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
-import { useLanguage } from '@/language-context';
+import { formatLocaleMonthDay, formatLocaleWeekday, useLanguage } from '@/language-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { AppPage } from '@/components/app-page';
@@ -26,7 +26,7 @@ function availableSlotsForDay(day: string, today: string | undefined, slots: str
 const timeSlots = ['09:00', '12:00', '15:00', '18:00'];
 
 export default function NewRequestScreen() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
   const params = useLocalSearchParams<{ providerId: string; name?: string; profession?: string }>();
   const providerId = Array.isArray(params.providerId) ? params.providerId[0] : params.providerId;
@@ -43,9 +43,9 @@ export default function NewRequestScreen() {
       const date = new Date(today);
       date.setDate(today.getDate() + index);
       const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-      return { key, label: index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : date.toLocaleDateString(undefined, { weekday: 'short' }), dateLabel: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) };
+      return { key, label: index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : formatLocaleWeekday(date, locale), dateLabel: formatLocaleMonthDay(date, locale) };
     });
-  }, []);
+  }, [locale]);
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState(user?.city ?? 'Ho');

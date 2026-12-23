@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { formatLocaleDate, useLanguage } from '@/language-context';
 import { LanguageSelector } from '@/language-selector';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -23,6 +24,7 @@ export default function ProfileScreen() {
 }
 
 function CustomerProfileScreen() {
+  const { locale } = useLanguage();
   const router = useRouter();
   const params = useLocalSearchParams<{ section?: string }>();
   const { user, token, signOut, updateUser } = useAuth();
@@ -144,7 +146,7 @@ function CustomerProfileScreen() {
       {reviewsError ? <Text style={styles.errorText}>{reviewsError}</Text> : null}
       {reviewsLoading && !reviewData ? <ActivityIndicator color={colors.blue} /> : null}
       {!reviewsLoading && !customerReviews.length ? <EmptyState>After a job is complete, leave a review from the Requests tab.</EmptyState> : null}
-      {customerReviews.map((review) => <View key={review.id} style={styles.reviewCard}><View style={styles.reviewTop}><View style={styles.reviewAvatar}><Text style={styles.initial}>{review.professional.charAt(0)}</Text></View><View style={styles.reviewCopy}><Text style={styles.reviewPro}>{review.professional}</Text><Text style={styles.reviewService}>{review.service}</Text></View><Text style={styles.stars}>{'★'.repeat(review.rating)}<Text style={styles.unfilled}>{'★'.repeat(5 - review.rating)}</Text></Text></View>{review.comment ? <Text style={styles.comment}>{review.comment}</Text> : null}<Text style={styles.reviewDate}>{new Date(review.created_at).toLocaleDateString()}</Text></View>)}
+      {customerReviews.map((review) => <View key={review.id} style={styles.reviewCard}><View style={styles.reviewTop}><View style={styles.reviewAvatar}><Text style={styles.initial}>{review.professional.charAt(0)}</Text></View><View style={styles.reviewCopy}><Text style={styles.reviewPro}>{review.professional}</Text><Text style={styles.reviewService}>{review.service}</Text></View><Text style={styles.stars}>{'★'.repeat(review.rating)}<Text style={styles.unfilled}>{'★'.repeat(5 - review.rating)}</Text></Text></View>{review.comment ? <Text style={styles.comment}>{review.comment}</Text> : null}<Text style={styles.reviewDate}>{formatLocaleDate(review.created_at, locale)}</Text></View>)}
       {moreReviewsError ? <Text style={styles.errorText}>{moreReviewsError}</Text> : null}
       {reviewData && reviewPage < reviewData.reviews_pagination.last_page ? <Pressable onPress={() => void loadMoreReviews()} disabled={loadingMoreReviews} style={[styles.reviewsLoadMore, loadingMoreReviews && styles.reviewsLoadMoreDisabled]}>{loadingMoreReviews ? <ActivityIndicator color={colors.white} size="small" /> : <Text style={styles.saveText}>Load more reviews</Text>}</Pressable> : null}
     </> : null}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ElementRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from '@/localized-text';
+import { formatLocaleTime, useLanguage } from '@/language-context';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -21,6 +22,7 @@ export default function ConversationScreen() {
 }
 
 function ConversationThread({ requestId }: { requestId: string }) {
+  const { locale } = useLanguage();
   const router = useRouter();
   const { user, token } = useAuth();
   const { data, loading, error, reload } = useApiData<ConversationData>(`/api/mobile/messages/${requestId}`);
@@ -85,10 +87,10 @@ function ConversationThread({ requestId }: { requestId: string }) {
     {loading && !data ? <View style={styles.center}><ActivityIndicator color={colors.blue} /></View> : error ? <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={reload}><Text style={styles.retry}>Try again</Text></Pressable></View> : <ScrollView ref={conversationScroll} style={styles.thread} contentContainerStyle={styles.threadContent} keyboardShouldPersistTaps="handled" maintainVisibleContentPosition={{ minIndexForVisible: 1 }} scrollEventThrottle={100} onScroll={({ nativeEvent }) => { const remaining = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y; nearBottom.current = remaining < 100; }} onContentSizeChange={() => { if (nearBottom.current) conversationScroll.current?.scrollToEnd({ animated: true }); }}>
       {hasOlderMessages ? <Pressable disabled={loadingOlder} onPress={() => void loadOlderMessages()} style={{ minHeight: 35, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line }}>{loadingOlder ? <ActivityIndicator color={colors.blue} size="small" /> : <Text style={{ color: colors.blue, fontSize: 9, fontWeight: '900' }}>Load older messages</Text>}</Pressable> : null}
       {olderError ? <Text style={styles.sendError}>{olderError}</Text> : null}
-      {messages.slice(0, Math.max(0, messages.length - (data?.messages.length ?? 0))).map((message) => { const outgoing = message.sender_id === user?.id; return <View key={message.id} style={[styles.message, outgoing ? styles.outgoing : styles.incoming]}>{!outgoing ? <Text style={styles.messageAuthor}>{message.sender_name}</Text> : null}<Text style={[styles.messageBody, outgoing && styles.outgoingBody]}>{message.body}</Text><Text style={[styles.messageTime, outgoing && styles.outgoingTime]}>{new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text></View>; })}
+      {messages.slice(0, Math.max(0, messages.length - (data?.messages.length ?? 0))).map((message) => { const outgoing = message.sender_id === user?.id; return <View key={message.id} style={[styles.message, outgoing ? styles.outgoing : styles.incoming]}>{!outgoing ? <Text style={styles.messageAuthor}>{message.sender_name}</Text> : null}<Text style={[styles.messageBody, outgoing && styles.outgoingBody]}>{message.body}</Text><Text style={[styles.messageTime, outgoing && styles.outgoingTime]}>{formatLocaleTime(message.created_at, locale)}</Text></View>; })}
       {!data?.messages.length ? <EmptyState>Say hello and discuss the details of your service request here.</EmptyState> : null}
       {data?.messages.map((message) => { const outgoing = message.sender_id === user?.id; return <View key={message.id} style={[styles.message, outgoing ? styles.outgoing : styles.incoming]}>
-        {!outgoing ? <Text style={styles.messageAuthor}>{message.sender_name}</Text> : null}<Text style={[styles.messageBody, outgoing && styles.outgoingBody]}>{message.body}</Text><Text style={[styles.messageTime, outgoing && styles.outgoingTime]}>{new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</Text>
+        {!outgoing ? <Text style={styles.messageAuthor}>{message.sender_name}</Text> : null}<Text style={[styles.messageBody, outgoing && styles.outgoingBody]}>{message.body}</Text><Text style={[styles.messageTime, outgoing && styles.outgoingTime]}>{formatLocaleTime(message.created_at, locale)}</Text>
       </View>; })}
     </ScrollView>}
     {sendError ? <Text style={styles.sendError}>{sendError}</Text> : null}

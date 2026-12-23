@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/localized-text';
+import { formatLocaleDate, useLanguage } from '@/language-context';
 import { useRouter } from 'expo-router';
 import { AppPage, EmptyState } from '@/components/app-page';
 import { SectionHeading, money } from '@/components/customer-ui';
@@ -12,6 +13,7 @@ import { colors } from '@/theme/tokens';
 type Payment = { id: number; amount: number; currency: string; status: string; paid_at: string | null; service: string; provider: string; request_id: number | null };
 type PaymentPage = { payments: Payment[]; next_page_url: string | null };
 export default function PaymentsScreen() {
+  const { locale } = useLanguage();
   const router = useRouter();
   const { token } = useAuth();
   const { data, loading, error, reload } = useApiData<PaymentPage>('/api/mobile/customer/payments');
@@ -50,7 +52,7 @@ export default function PaymentsScreen() {
     <View style={styles.banner}><Text style={styles.bannerIcon}>GH₵</Text><View style={styles.bannerCopy}><Text style={styles.bannerTitle}>Secure payments</Text><Text style={styles.bannerText}>Online checkout opens Paystack. LocalPro records a payment only after the server verifies it.</Text></View></View>
     <SectionHeading title="Payment history" />
     {!loading && !payments.length ? <EmptyState>Payments will appear here after a provider completes a job and you pay its final price.</EmptyState> : null}
-    {payments.map((item) => <View key={item.id} style={styles.card}><View style={styles.cardTop}><View style={styles.serviceIcon}><Text style={styles.serviceGlyph}>₵</Text></View><View style={styles.details}><Text style={styles.service}>{item.service}</Text><Text style={styles.provider}>{item.provider}{item.paid_at ? ` · ${new Date(item.paid_at).toLocaleDateString()}` : ''}</Text></View><Text style={[styles.status, item.status === 'paid' ? styles.paid : styles.pending]}>{item.status.replace('_', ' ')}</Text></View><View style={styles.bottom}><Text style={styles.amount}>{money(item.amount)}</Text>{item.status !== 'paid' && item.request_id ? <Pressable onPress={() => router.push({ pathname: '/requests', params: { filter: 'completed' } })} style={styles.retry}><Text style={styles.retryText}>Review job</Text></Pressable> : null}</View></View>)}
+    {payments.map((item) => <View key={item.id} style={styles.card}><View style={styles.cardTop}><View style={styles.serviceIcon}><Text style={styles.serviceGlyph}>₵</Text></View><View style={styles.details}><Text style={styles.service}>{item.service}</Text><Text style={styles.provider}>{item.provider}{item.paid_at ? ` · ${formatLocaleDate(item.paid_at, locale)}` : ''}</Text></View><Text style={[styles.status, item.status === 'paid' ? styles.paid : styles.pending]}>{item.status.replace('_', ' ')}</Text></View><View style={styles.bottom}><Text style={styles.amount}>{money(item.amount)}</Text>{item.status !== 'paid' && item.request_id ? <Pressable onPress={() => router.push({ pathname: '/requests', params: { filter: 'completed' } })} style={styles.retry}><Text style={styles.retryText}>Review job</Text></Pressable> : null}</View></View>)}
     {moreError ? <Text style={styles.moreError}>{moreError}</Text> : null}
     {nextPage ? <Pressable onPress={() => void loadMore()} disabled={loadingMore} style={[styles.loadMore, loadingMore && styles.loadMoreDisabled]}>{loadingMore ? <ActivityIndicator color={colors.white} size="small" /> : <Text style={styles.loadMoreText}>Load more payments</Text>}</Pressable> : null}
   </AppPage>;

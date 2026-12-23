@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/localized-text';
+import { formatLocaleDate, useLanguage } from '@/language-context';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { AppPage, EmptyState } from '@/components/app-page';
@@ -13,6 +14,7 @@ type Notice = { id: number; title: string; body: string | null; data?: { path?: 
 type Result = { unread_count: number; notifications: Notice[]; next_page_url: string | null };
 
 export default function NotificationsScreen() {
+  const { locale } = useLanguage();
   const router = useRouter();
   const { token } = useAuth();
   const { data, loading, error, reload } = useApiData<Result>('/api/mobile/notifications');
@@ -87,7 +89,7 @@ export default function NotificationsScreen() {
     <SectionHeading title="Recent activity" />
     {!loading && !notifications.length ? <EmptyState>You’re all caught up. New request, booking, and account updates will appear here.</EmptyState> : null}
     {notifications.map((item) => <Pressable key={item.id} disabled={busy} onPress={() => void openNotification(item)} style={[styles.card, !item.read_at && styles.unread]}>
-      <View style={[styles.dot, !item.read_at && styles.dotUnread]} /><View style={styles.copy}><View style={styles.row}><Text style={styles.title}>{item.title}</Text><Text style={styles.date}>{item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text></View><Text style={styles.body}>{item.body}</Text>{!item.read_at ? <Text style={styles.tap}>Tap to mark as read</Text> : null}</View>
+      <View style={[styles.dot, !item.read_at && styles.dotUnread]} /><View style={styles.copy}><View style={styles.row}><Text style={styles.title}>{item.title}</Text><Text style={styles.date}>{item.created_at ? formatLocaleDate(item.created_at, locale) : ''}</Text></View><Text style={styles.body}>{item.body}</Text>{!item.read_at ? <Text style={styles.tap}>Tap to mark as read</Text> : null}</View>
     </Pressable>)}
     {moreError ? <Text style={styles.moreError}>{moreError}</Text> : null}
     {nextPage ? <Pressable onPress={() => void loadMore()} disabled={loadingMore} style={[styles.loadMore, loadingMore && styles.disabled]}>{loadingMore ? <ActivityIndicator size="small" color={colors.white} /> : <Text style={styles.loadMoreText}>Load more notifications</Text>}</Pressable> : null}

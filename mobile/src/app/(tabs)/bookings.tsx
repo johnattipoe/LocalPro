@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LocalizedText as Text } from '@/localized-text';
+import { formatLocaleDate, useLanguage } from '@/language-context';
 import { useRouter } from 'expo-router';
 
 import { AppPage, EmptyState } from '@/components/app-page';
@@ -15,6 +16,7 @@ type BookingPage = { bookings: Booking[]; pagination: { current_page: number; la
 const statusColor = (status: string) => status === 'completed' ? '#168650' : status === 'cancelled' ? '#77849a' : status === 'pending' ? '#c17a00' : colors.blue;
 
 export default function BookingsScreen() {
+  const { locale } = useLanguage();
   const router = useRouter();
   const { token } = useAuth();
   const { data, loading, error, reload } = useApiData<BookingPage>('/api/mobile/customer/bookings');
@@ -56,7 +58,7 @@ export default function BookingsScreen() {
     {!loading && !bookings.length ? <EmptyState>{filter === 'all' ? 'Your booking history is ready. Send a service request to start arranging work.' : 'No bookings in this section yet.'}</EmptyState> : null}
     {bookings.map((booking) => <View key={booking.id} style={styles.card}>
       <View style={styles.top}><View style={styles.icon}><Text style={styles.iconText}>▦</Text></View><View style={styles.details}><Text style={styles.service}>{booking.service}</Text><Text style={styles.provider}>{booking.provider_name ?? 'LocalPro professional'}</Text></View><View style={styles.status}><View style={[styles.dot, { backgroundColor: statusColor(booking.status) }]} /><Text style={[styles.statusText, { color: statusColor(booking.status) }]}>{booking.status.replace('_', ' ')}</Text></View></View>
-      <View style={styles.row}><Text style={styles.rowLabel}>Appointment</Text><Text style={styles.rowValue}>{booking.scheduled_at ? new Date(booking.scheduled_at).toLocaleString() : 'Date to be arranged'}</Text></View>
+      <View style={styles.row}><Text style={styles.rowLabel}>Appointment</Text><Text style={styles.rowValue}>{booking.scheduled_at ? formatLocaleDate(booking.scheduled_at, locale, true) : 'Date to be arranged'}</Text></View>
       <View style={styles.bottom}><Text style={styles.price}>{money(booking.final_price ?? booking.quoted_price)}</Text><Pressable onPress={() => router.push({ pathname: '/messages/[requestId]', params: { requestId: String(booking.request_id) } })} style={styles.message}><Text style={styles.messageText}>Message professional</Text></Pressable></View>
     </View>)}
     {moreError ? <Text style={styles.moreError}>{moreError}</Text> : null}
