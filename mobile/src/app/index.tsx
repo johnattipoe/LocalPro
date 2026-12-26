@@ -13,7 +13,7 @@ export default function StartScreen() {
     if (loading) return;
     if (!user) router.replace('/login');
     else if (user.role === 'provider') router.replace('/(tabs)/provider');
-    else if (user.role === 'admin') router.replace('/account');
+    else if (user.role === 'admin') router.replace('/admin' as never);
     else router.replace('/(tabs)/home');
   }, [loading, router, user]);
 

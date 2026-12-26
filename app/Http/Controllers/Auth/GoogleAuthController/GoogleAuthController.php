@@ -9,6 +9,7 @@ use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -21,16 +22,30 @@ class GoogleAuthController extends Controller
         $role = $request->query('role', 'customer');
         $role = in_array($role, ['customer', 'provider'], true) ? $role : 'customer';
         $request->session()->put('google_registration_role', $role);
+        if ($request->boolean('mobile')) {
+            $request->session()->put('mobile_google_auth', true);
+        }
+        if ($request->boolean('calendar') && $request->boolean('mobile') && $request->integer('link_user_id') > 0) {
+            $request->session()->put('mobile_google_calendar_user_id', $request->integer('link_user_id'));
+        }
 
         if (! config('services.google.client_id') || ! config('services.google.client_secret')) {
             return back()->withErrors(['google' => 'Google sign-in is not configured yet. You can sign in with your email and password.']);
         }
 
-        return Socialite::driver('google')->redirect();
+        $driver = Socialite::driver('google');
+        if ($request->boolean('calendar') && $request->boolean('mobile')) {
+            $driver->scopes(['https://www.googleapis.com/auth/calendar.events'])
+                ->with(['access_type' => 'offline', 'prompt' => 'consent']);
+        }
+
+        return $driver->redirect();
     }
 
     public function callback(Request $request, PlatformSettings $settings)
     {
+        $mobileAuth = (bool) $request->session()->pull('mobile_google_auth', false);
+        $calendarUserId = $request->session()->pull('mobile_google_calendar_user_id');
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (\Throwable $exception) {
@@ -56,6 +71,20 @@ class GoogleAuthController extends Controller
             return redirect()->route('login')->withErrors([
                 'google' => 'Google did not provide a verified email address. Please use your email and password.',
             ]);
+        }
+
+        if ($calendarUserId) {
+            $code = Str::random(48);
+            Cache::put('mobile_social_auth:'.hash('sha256', $code), [
+                'purpose' => 'calendar_link',
+                'user_id' => (int) $calendarUserId,
+                'google_id' => $googleId,
+                'access_token' => $googleUser->token,
+                'refresh_token' => $googleUser->refreshToken,
+                'expires_in' => $googleUser->expiresIn,
+            ], now()->addMinute());
+
+            return redirect('localpro://oauth?code='.urlencode($code));
         }
 
         $role = $request->session()->pull('google_registration_role', 'customer');
@@ -119,6 +148,12 @@ class GoogleAuthController extends Controller
             return redirect()->route('login')->withErrors([
                 'google' => 'This account cannot sign in with that Google account. Please use your email and password or contact support.',
             ]);
+        }
+
+        if ($mobileAuth) {
+            $code = Str::random(48);
+            Cache::put('mobile_social_auth:'.hash('sha256', $code), $user->id, now()->addMinute());
+            return redirect('localpro://oauth?code='.urlencode($code));
         }
 
         Auth::login($user);

@@ -14,8 +14,25 @@ class ProviderServiceController extends Controller
     {
         $profile = $request->user()->providerProfile;
         abort_unless($profile, 404);
-        $services = $profile->services()->with('category')->latest()->get();
-        return view('provider.services.index.index', compact('services', 'profile'));
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'visibility' => ['nullable', 'in:active,hidden'],
+        ]);
+        $search = trim($filters['q'] ?? '');
+        $services = $profile->services()->with('category')
+            ->when(isset($filters['visibility']), fn ($query) => $query->where('is_active', $filters['visibility'] === 'active'))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($term) {
+                    $matches->where('title', 'like', $term)
+                        ->orWhere('description', 'like', $term)
+                        ->orWhereHas('category', fn ($category) => $category->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->get();
+
+        return view('provider.services.index.index', compact('services', 'profile', 'filters', 'search'));
     }
 
     public function create(Request $request)

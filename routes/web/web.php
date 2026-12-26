@@ -77,13 +77,13 @@ Route::view('/how-it-works', 'pages.how-it-works.how-it-works')->name('how-it-wo
 Route::get('/services/{category:slug}', [HomeController::class, 'category'])->name('services.show');
 Route::get('/providers/{provider}', [HomeController::class, 'provider'])->name('providers.show');
 Route::post('/assistant/chat', [ChatController::class, 'reply'])->middleware('throttle:12,1')->name('assistant.chat');
+Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->middleware('throttle:10,1')->name('google.redirect');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:10,1')->name('google.callback');
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
-    Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->middleware('throttle:10,1')->name('google.redirect');
-    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:10,1')->name('google.callback');
     Route::get('/auth/facebook/redirect', [FacebookAuthController::class, 'redirect'])->middleware('throttle:10,1')->name('facebook.redirect');
     Route::get('/auth/facebook/callback', [FacebookAuthController::class, 'callback'])->middleware('throttle:10,1')->name('facebook.callback');
     Route::get('/forgot-password', [PasswordResetController::class, 'requestForm'])->name('password.request');
@@ -149,6 +149,7 @@ Route::middleware(['auth', 'phone.verified', 'provider'])->prefix('provider')->n
     Route::put('/profile', [ProviderProfileController::class, 'update'])->name('profile.update');
     Route::get('/settings', [ProviderSettingsController::class, 'edit'])->name('settings.edit');
     Route::put('/settings', [ProviderSettingsController::class, 'update'])->name('settings.update');
+    Route::patch('/settings/sms', [ProviderSettingsController::class, 'toggleSms'])->name('settings.sms');
     Route::put('/settings/password', [ProviderSettingsController::class, 'updatePassword'])->name('settings.password');
     Route::get('/availability', [ProviderAvailabilityController::class, 'edit'])->name('availability.edit');
     Route::put('/availability', [ProviderAvailabilityController::class, 'update'])->name('availability.update');

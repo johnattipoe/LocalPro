@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin\AdminSettingsController;
 
 use App\Http\Controllers\Controller\Controller;
 use App\Models\AdminSettingChange;
+use App\Models\SmsDelivery;
 use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 
@@ -24,6 +25,7 @@ class AdminSettingsController extends Controller
                         || config('mail.default') === 'sendliberty'),
             ],
             'changes' => AdminSettingChange::query()->with('admin:id,name')->latest()->limit(30)->get(),
+            'smsDeliveries' => SmsDelivery::query()->with('user:id,name')->latest()->limit(30)->get(),
         ]);
     }
 

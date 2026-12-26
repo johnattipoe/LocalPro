@@ -100,6 +100,10 @@ Mobile checkout uses the existing server Paystack secret and payment verificatio
 
 Provider photos are limited to 2 MB. Verification accepts JPEG, PNG or PDF files up to 5 MB and stores them privately for admin review. Configure R2/S3 credentials on the Laravel server if provider files should persist across Render deploys; the private local disk is intended for local development.
 
+Google Calendar connection uses the same Google OAuth callback as sign-in and requests the Calendar events scope only when a customer chooses Connect. Apply the pending Laravel migrations before using this connection and add the Calendar events scope to the Google OAuth consent configuration. Booking cards can create or update events and remove them from the connected Google Calendar. Sync sends only the service title, provider name, booking ID, and appointment start/end time; it does not send the service location.
+
+Admin verification images preview in the app. PDF documents are fetched through the authenticated admin API and opened from the app's temporary cache in the native viewer; Android devices need an installed app that can preview PDFs.
+
 Native push notifications require a linked Expo EAS project and valid APNs/FCM credentials. Set `EXPO_PUBLIC_EAS_PROJECT_ID` in the mobile build environment. Then run `eas build:configure`, configure Android/iOS push credentials in EAS, and create a development or preview build. Push permission/token registration is skipped in web previews and Expo Go environments that do not provide a native push token. In-app notifications continue to work without push credentials.
 
 ## Builds

@@ -12,10 +12,31 @@ use Illuminate\Http\Request;
 
 class ReportController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $reviews = Review::with(['customer','provider.user','booking.serviceRequest'])->latest()->paginate(20);
-        return view('admin.reports.index',compact('reviews'));
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:published,hidden'],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
+        ]);
+        $search = trim($filters['q'] ?? '');
+
+        $reviews = Review::with(['customer','provider.user','booking.serviceRequest'])
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($filters['rating'] ?? null, fn ($query, $rating) => $query->where('rating', $rating))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($query) use ($term) {
+                    $query->where('comment', 'like', $term)
+                        ->orWhereHas('customer', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('provider.user', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.reports.index', compact('reviews', 'filters', 'search'));
     }
 
     public function analytics()

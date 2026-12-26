@@ -12,10 +12,28 @@ class ReviewController extends Controller
 {
     public function index(Request $request)
     {
-        $reviews = Review::with(['provider.user', 'booking.serviceRequest.category'])
-            ->where('customer_id', $request->user()->id)->latest()->paginate(10);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
+        ]);
+        $search = trim($filters['q'] ?? '');
 
-        return view('customer.reviews.index', compact('reviews'));
+        $reviews = Review::with(['provider.user', 'booking.serviceRequest.category'])
+            ->where('customer_id', $request->user()->id)
+            ->when($filters['rating'] ?? null, fn ($query, $rating) => $query->where('rating', $rating))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($term) {
+                    $matches->where('comment', 'like', $term)
+                        ->orWhereHas('provider.user', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('booking.serviceRequest.category', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('customer.reviews.index', compact('reviews', 'filters', 'search'));
     }
 
     public function create(Request $request, ServiceRequest $serviceRequest)

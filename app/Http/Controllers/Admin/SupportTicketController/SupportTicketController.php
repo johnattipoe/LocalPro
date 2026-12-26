@@ -14,6 +14,11 @@ class SupportTicketController extends Controller
     public function index(Request $request)
     {
         $showSystemFeedback = $request->query('topic') === 'system_feedback';
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:open,in_progress,resolved'],
+        ]);
+        $search = trim($filters['q'] ?? '');
         $feedbackCount = SupportTicket::where('topic', 'system_feedback')->count();
         $openFeedbackCount = SupportTicket::where('topic', 'system_feedback')
             ->whereIn('status', ['open', 'in_progress'])
@@ -21,11 +26,21 @@ class SupportTicketController extends Controller
 
         $tickets = SupportTicket::with(['user', 'serviceRequest'])
             ->when($showSystemFeedback, fn ($query) => $query->where('topic', 'system_feedback'))
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($query) use ($term) {
+                    $query->where('name', 'like', $term)
+                        ->orWhere('email', 'like', $term)
+                        ->orWhere('message', 'like', $term)
+                        ->orWhereHas('user', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
             ->latest()
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.support.index', compact('tickets', 'showSystemFeedback', 'feedbackCount', 'openFeedbackCount'));
+        return view('admin.support.index', compact('tickets', 'showSystemFeedback', 'feedbackCount', 'openFeedbackCount', 'filters', 'search'));
     }
 
     public function update(Request $request, SupportTicket $ticket)

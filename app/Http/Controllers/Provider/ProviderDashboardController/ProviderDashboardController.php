@@ -62,10 +62,26 @@ class ProviderDashboardController extends Controller
     {
         $profile = $request->user()->providerProfile;
         abort_unless($profile, 404);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
+        ]);
+        $search = trim($filters['q'] ?? '');
         $reviews = Review::with(['customer', 'booking.serviceRequest.category'])
-            ->where('provider_profile_id', $profile->id)->where('status', 'published')
-            ->latest()->paginate(15);
+            ->where('provider_profile_id', $profile->id)
+            ->where('status', 'published')
+            ->when($filters['rating'] ?? null, fn ($query, $rating) => $query->where('rating', $rating))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($term) {
+                    $matches->where('comment', 'like', $term)
+                        ->orWhereHas('customer', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('provider.reviews.index', compact('profile', 'reviews'));
+        return view('provider.reviews.index', compact('profile', 'reviews', 'filters', 'search'));
     }
 }

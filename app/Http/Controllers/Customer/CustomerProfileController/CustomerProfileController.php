@@ -83,7 +83,12 @@ class CustomerProfileController extends Controller
         $data = $request->validate([
             'sms_notifications_enabled' => ['sometimes', 'boolean'],
         ]);
-        $user->update(['sms_notifications_enabled' => $data['sms_notifications_enabled'] ?? false]);
+        $enabled = (bool) ($data['sms_notifications_enabled'] ?? false);
+        $user->forceFill([
+            'sms_notifications_enabled' => $enabled,
+            'sms_consent_at' => $enabled ? now() : null,
+            'sms_consent_source' => $enabled ? 'customer_settings' : null,
+        ])->save();
 
         return back()->with('status', $user->sms_notifications_enabled ? 'SMS notifications enabled.' : 'SMS notifications disabled.');
     }

@@ -20,6 +20,21 @@
         </div>
     @endif
 
+    <form class="admin-search" method="GET" action="{{ route('admin.support.index') }}">
+        @if($showSystemFeedback)<input type="hidden" name="topic" value="system_feedback">@endif
+        <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Search name, email, or case message" aria-label="Search support cases">
+        <select name="status" aria-label="Filter support cases by status">
+            <option value="">All case statuses</option>
+            @foreach(['open' => 'Open', 'in_progress' => 'In progress', 'resolved' => 'Resolved'] as $state => $label)
+                <option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <button class="button" type="submit">Filter</button>
+        @if($search !== '' || ($filters['status'] ?? '') !== '')
+            <a class="button button-secondary" href="{{ route('admin.support.index', $showSystemFeedback ? ['topic' => 'system_feedback'] : []) }}">Clear</a>
+        @endif
+    </form>
+
     <div class="admin-table-wrap">
         <table class="admin-table">
             <thead><tr><th>Received</th><th>Contact</th><th>Topic / job</th><th>Message</th><th>Update case</th></tr></thead>
@@ -42,7 +57,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="5">No support cases have been submitted.</td></tr>
+                    <tr><td colspan="5">No support cases match these filters.</td></tr>
                 @endforelse
             </tbody>
         </table>

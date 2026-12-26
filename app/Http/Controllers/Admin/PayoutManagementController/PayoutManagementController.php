@@ -14,13 +14,33 @@ class PayoutManagementController extends Controller
     {
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $payouts = ProviderPayout::with(['provider.user', 'requester'])
-            ->latest()
-            ->paginate(20);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', Rule::in(['requested', 'approved', 'rejected', 'paid'])],
+        ]);
+        $search = trim($filters['q'] ?? '');
 
-        return view('admin.payouts.index', compact('payouts'));
+        $payouts = ProviderPayout::with(['provider.user', 'requester'])
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($query) use ($search, $term) {
+                    if (ctype_digit($search)) {
+                        $query->where('id', (int) $search);
+                    }
+
+                    $query->orWhere('transfer_reference', 'like', $term)
+                        ->orWhereHas('provider.user', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('requester', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('admin.payouts.index', compact('payouts', 'filters', 'search'));
     }
 
     public function update(Request $request, ProviderPayout $payout)

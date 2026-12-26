@@ -21,12 +21,17 @@ class ProviderApprovalController extends Controller
         abort_unless(in_array($status, ['pending', 'approved', 'rejected', 'all'], true), 404);
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'account_status' => ['nullable', 'in:active,suspended'],
         ]);
         $search = trim($validated['search'] ?? '');
 
         $providers = ProviderProfile::with(['user', 'verifications'])
             ->withCount('verifications')
             ->when($status !== 'all', fn ($query) => $query->where('verification_status', $status))
+            ->when(isset($validated['account_status']), fn ($query) => $query->whereHas(
+                'user',
+                fn ($userQuery) => $userQuery->where('is_active', $validated['account_status'] === 'active')
+            ))
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%' . $search . '%';
                 $query->where(function ($query) use ($term) {
@@ -45,7 +50,12 @@ class ProviderApprovalController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.providers.index.index', compact('providers', 'status', 'search'));
+        return view('admin.providers.index.index', [
+            'providers' => $providers,
+            'status' => $status,
+            'search' => $search,
+            'accountStatus' => $validated['account_status'] ?? '',
+        ]);
     }
 
     public function update(Request $request, ProviderProfile $provider)

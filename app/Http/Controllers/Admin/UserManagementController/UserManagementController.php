@@ -12,10 +12,14 @@ class UserManagementController extends Controller
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'role' => ['nullable', 'in:customer,provider,admin'],
+            'account_status' => ['nullable', 'in:active,suspended'],
         ]);
         $search = trim($validated['q'] ?? '');
 
         $users = User::with('providerProfile')
+            ->when($validated['role'] ?? null, fn ($query, $role) => $query->where('role', $role))
+            ->when(isset($validated['account_status']), fn ($query) => $query->where('is_active', $validated['account_status'] === 'active'))
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%' . $search . '%';
                 $query->where(fn ($query) => $query->where('name', 'like', $term)
@@ -25,7 +29,7 @@ class UserManagementController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('admin.users.index', compact('users', 'search'));
+        return view('admin.users.index', ['users' => $users, 'search' => $search, 'filters' => $validated]);
     }
 
     public function toggle(Request $request, User $user)

@@ -9,6 +9,7 @@ use App\Services\PlatformSettings\PlatformSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -22,6 +23,9 @@ class FacebookAuthController extends Controller
         $role = $request->query('role', 'customer');
         $role = in_array($role, ['customer', 'provider'], true) ? $role : 'customer';
         $request->session()->put('facebook_registration_role', $role);
+        if ($request->boolean('mobile')) {
+            $request->session()->put('mobile_facebook_auth', true);
+        }
 
         if (! config('services.facebook.client_id') || ! config('services.facebook.client_secret')) {
             return back()->withErrors(['facebook' => 'Facebook sign-in is not configured yet. You can sign in with your email and password.']);
@@ -32,6 +36,7 @@ class FacebookAuthController extends Controller
 
     public function callback(Request $request, PlatformSettings $settings)
     {
+        $mobileAuth = (bool) $request->session()->pull('mobile_facebook_auth', false);
         try {
             $facebookUser = Socialite::driver('facebook')->user();
         } catch (\Throwable $exception) {
@@ -127,6 +132,12 @@ class FacebookAuthController extends Controller
             return redirect()->route('login')->withErrors([
                 'facebook' => 'This account cannot sign in with that Facebook account. Please use your email and password or contact support.',
             ]);
+        }
+
+        if ($mobileAuth) {
+            $code = Str::random(48);
+            Cache::put('mobile_social_auth:'.hash('sha256', $code), $user->id, now()->addMinute());
+            return redirect('localpro://oauth?code='.urlencode($code));
         }
 
         Auth::login($user);

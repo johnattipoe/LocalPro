@@ -8,6 +8,20 @@
     @if(session('status'))<div class="flash-note" role="status">{{ session('status') }}</div>@endif
     @if($errors->any())<div class="flash-note" role="alert">{{ $errors->first() }}</div>@endif
 
+    <form class="admin-search" method="GET" action="{{ route('admin.payouts.index') }}">
+        <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Search provider, requester, reference, or payout ID" aria-label="Search payouts">
+        <select name="status" aria-label="Filter payouts by status">
+            <option value="">All payout statuses</option>
+            @foreach(['requested', 'approved', 'rejected', 'paid'] as $state)
+                <option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ ucfirst($state) }}</option>
+            @endforeach
+        </select>
+        <button class="button" type="submit">Filter</button>
+        @if($search !== '' || ($filters['status'] ?? '') !== '')
+            <a class="button button-secondary" href="{{ route('admin.payouts.index') }}">Clear</a>
+        @endif
+    </form>
+
     <div class="admin-table-wrap">
         <table class="admin-table">
             <thead><tr><th>Requested</th><th>{{ __('ui.provider') }}</th><th>Amount</th><th>{{ __('ui.status') }}</th><th>Transfer reference</th><th>Review</th></tr></thead>

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Notifications\BookingEmailNotification\BookingEmailNotification;
 use App\Services\NotificationService\NotificationService;
 use App\Services\BookingService\BookingService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -78,7 +79,13 @@ class ServiceRequestController extends Controller
                 $provider->user,
                 'New service request',
                 $request->user()->name . ' sent you a request for ' . $provider->profession . '.',
-                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $serviceRequest->id]
+                ['in_app', 'push', 'sms'], ['path' => '/requests', 'request_id' => $serviceRequest->id]
+            );
+            $this->notifications->send(
+                $request->user(),
+                'Request sent',
+                'Your service request was sent to '.$provider->user->name.'.',
+                ['in_app', 'push', 'sms'], ['path' => '/requests', 'request_id' => $serviceRequest->id]
             );
 
             return $serviceRequest;
@@ -98,24 +105,68 @@ class ServiceRequestController extends Controller
             ->with('status', 'Your request was sent to ' . $provider->user->name . '.');
     }
 
-    public function index()
+    public function index(Request $request)
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,accepted,declined,completed,cancelled'],
+        ]);
+        $search = trim($filters['q'] ?? '');
+
         $requests = ServiceRequest::query()
             ->with(['provider.user', 'category'])
-            ->where('customer_id', auth()->id())
-            ->latest()
-            ->paginate(10);
+            ->where('customer_id', $request->user()->id)
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($search, $term) {
+                    if (ctype_digit($search)) {
+                        $matches->where('id', (int) $search);
+                    }
 
-        return view('customer.requests.index', compact('requests'));
+                    $matches->orWhere('description', 'like', $term)
+                        ->orWhere('city', 'like', $term)
+                        ->orWhereHas('provider.user', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('category', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('customer.requests.index', compact('requests', 'filters', 'search'));
     }
 
-    public function history()
+    public function history(Request $request)
     {
-        $requests = ServiceRequest::query()->with(['provider.user', 'category', 'booking.review'])
-            ->where('customer_id', auth()->id())->whereIn('status', ['completed', 'cancelled', 'declined'])
-            ->latest()->paginate(10);
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:completed,cancelled,declined'],
+        ]);
+        $search = trim($filters['q'] ?? '');
 
-        return view('customer.history.history', compact('requests'));
+        $requests = ServiceRequest::query()->with(['provider.user', 'category', 'booking.review'])
+            ->where('customer_id', $request->user()->id)
+            ->whereIn('status', ['completed', 'cancelled', 'declined'])
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($search, $term) {
+                    if (ctype_digit($search)) {
+                        $matches->where('id', (int) $search);
+                    }
+
+                    $matches->orWhere('description', 'like', $term)
+                        ->orWhere('city', 'like', $term)
+                        ->orWhereHas('provider.user', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('category', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('customer.history.history', compact('requests', 'filters', 'search'));
     }
 
     public function show(ServiceRequest $serviceRequest)

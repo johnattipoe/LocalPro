@@ -95,6 +95,23 @@
         <p class="admin-settings-help admin-settings-secret-note">For setup, update private environment values such as <code>SAILUP_API_KEY</code> and the registered sender ID in <code>SAILUP_SENDER</code>; then clear cached configuration if needed.</p>
     </section>
 
+    <section class="admin-settings-section" aria-labelledby="settings-sms-deliveries-heading">
+        <div class="admin-settings-section-heading"><span class="admin-settings-icon settings-gray">SMS</span><div><h2 id="settings-sms-deliveries-heading">Recent SMS submissions</h2><p>Latest 30 provider responses. Message text and phone numbers are not stored.</p></div></div>
+        @if($smsDeliveries->isEmpty())
+            <p class="admin-settings-empty">No SMS submissions have been recorded yet.</p>
+        @else
+            <div class="admin-settings-audit-list">
+                @foreach($smsDeliveries as $delivery)
+                    <article class="admin-settings-audit-row">
+                        <div><strong>{{ $delivery->user?->name ?? 'Deleted user' }}</strong><span>{{ str($delivery->status)->title() }}@if($delivery->error_code) · {{ str($delivery->error_code)->replace('_', ' ') }}@endif</span></div>
+                        <p>{{ $delivery->provider_message_id ?? 'No provider message ID' }}</p>
+                        <time datetime="{{ $delivery->delivery_updated_at?->toIso8601String() ?? $delivery->created_at->toIso8601String() }}">{{ ($delivery->delivery_updated_at ?? $delivery->created_at)->format('M j, Y · g:i A') }}</time>
+                    </article>
+                @endforeach
+            </div>
+        @endif
+    </section>
+
     <section class="admin-settings-section" aria-labelledby="settings-audit-heading">
         <div class="admin-settings-section-heading"><span class="admin-settings-icon settings-gray">↻</span><div><h2 id="settings-audit-heading">Recent settings activity</h2><p>Latest 30 changes made by administrators.</p></div></div>
         @if($changes->isEmpty())

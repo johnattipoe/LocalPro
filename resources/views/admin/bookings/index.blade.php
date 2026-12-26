@@ -9,6 +9,7 @@
     </div>
 
     <form class="admin-search" method="GET" action="{{ route('admin.bookings.index') }}">
+        <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Search booking, customer, provider, or service" aria-label="Search bookings">
         <select name="status" aria-label="Filter bookings by status">
             <option value="">All statuses</option>
             @foreach(['pending', 'accepted', 'declined', 'completed', 'cancelled'] as $state)
@@ -16,6 +17,9 @@
             @endforeach
         </select>
         <button class="button" type="submit">{{ __('ui.filter') }}</button>
+        @if($search !== '' || ($filters['status'] ?? '') !== '')
+            <a class="button button-secondary" href="{{ route('admin.bookings.index') }}">Clear</a>
+        @endif
     </form>
 
     <div class="admin-table-wrap">

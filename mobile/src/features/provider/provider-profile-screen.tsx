@@ -15,7 +15,7 @@ import { usePlatformConfig } from '@/features/shared/use-platform-config';
 import { ApiError, apiRequest } from '@/services/api/client';
 import { colors } from '@/theme/tokens';
 
-type Profile = { id: number; name: string; email: string; phone: string | null; profession: string; city: string; region: string; verification_status: string; photo_url: string | null; bio: string | null; years_experience: number | null; experience_summary: string | null; service_area: string | null; location_address: string | null; service_mode: 'provider_location' | 'customer_location' | 'both'; starting_price: number | null; accepting_requests: boolean; availability: { days?: string[]; start?: string | null; end?: string | null } | null; rating: number; review_count: number };
+type Profile = { id: number; name: string; email: string; phone: string | null; profession: string; city: string; region: string; verification_status: string; photo_url: string | null; bio: string | null; years_experience: number | null; experience_summary: string | null; service_area: string | null; location_address: string | null; location_latitude: number | null; location_longitude: number | null; service_mode: 'provider_location' | 'customer_location' | 'both'; starting_price: number | null; accepting_requests: boolean; availability: { days?: string[]; start?: string | null; end?: string | null } | null; rating: number; review_count: number };
 type Review = { id: number; customer: string; service: string; rating: number; comment: string | null; created_at: string };
 type ReviewData = { average_rating: number; review_count: number; reviews: Review[]; current_page: number; last_page: number };
 type VerificationData = { verification_status: string; documents: { id: number; document_type: string; status: string; review_notes: string | null; created_at: string | null }[] };
@@ -52,8 +52,9 @@ export default function ProviderProfileScreen() {
   const [moreReviewsError, setMoreReviewsError] = useState('');
   const profile = data?.profile;
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [bio, setBio] = useState(''); const [years, setYears] = useState('');
+  const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [phone, setPhone] = useState(''); const [profession, setProfession] = useState(''); const [bio, setBio] = useState(''); const [years, setYears] = useState('');
   const [experience, setExperience] = useState(''); const [city, setCity] = useState('Ho'); const [area, setArea] = useState(''); const [address, setAddress] = useState('');
+  const [latitude, setLatitude] = useState(''); const [longitude, setLongitude] = useState('');
   const [serviceMode, setServiceMode] = useState<Profile['service_mode']>('both'); const [price, setPrice] = useState('');
   const [accepting, setAccepting] = useState(true); const [days, setDays] = useState<string[]>([]); const [start, setStart] = useState(''); const [end, setEnd] = useState('');
   const [busy, setBusy] = useState(false); const [notice, setNotice] = useState('');
@@ -63,8 +64,9 @@ export default function ProviderProfileScreen() {
   useEffect(() => {
     if (!profile) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate editable provider fields after the profile request resolves.
-    setName(profile.name ?? ''); setPhone(profile.phone ?? ''); setBio(profile.bio ?? ''); setYears(profile.years_experience == null ? '' : String(profile.years_experience));
+    setName(profile.name ?? ''); setEmail(profile.email ?? ''); setPhone(profile.phone ?? ''); setProfession(profile.profession ?? ''); setBio(profile.bio ?? ''); setYears(profile.years_experience == null ? '' : String(profile.years_experience));
     setExperience(profile.experience_summary ?? ''); setCity(profile.city ?? 'Ho'); setArea(profile.service_area ?? ''); setAddress(profile.location_address ?? '');
+    setLatitude(profile.location_latitude == null ? '' : String(profile.location_latitude)); setLongitude(profile.location_longitude == null ? '' : String(profile.location_longitude));
     setServiceMode(profile.service_mode ?? 'both'); setPrice(profile.starting_price == null ? '' : String(profile.starting_price));
     setAccepting(profile.accepting_requests); setDays(profile.availability?.days ?? []); setStart(profile.availability?.start ?? ''); setEnd(profile.availability?.end ?? '');
   }, [profile]);
@@ -107,14 +109,19 @@ export default function ProviderProfileScreen() {
     const experienceYears = years.trim() ? Number(years) : null;
     const startingPrice = price.trim() ? Number(price) : null;
     if (!name.trim()) { setNotice('Add the name customers should see on your profile.'); return; }
+    if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())) { setNotice('Enter a valid account email address.'); return; }
+    if (!profession.trim()) { setNotice('Add your professional service or trade.'); return; }
+    const lat = latitude.trim() ? Number(latitude) : null;
+    const lng = longitude.trim() ? Number(longitude) : null;
+    if ((lat === null) !== (lng === null) || (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) || (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180))) { setNotice('Enter both map coordinates using valid latitude and longitude values, or leave both blank.'); return; }
     if (experienceYears !== null && (!Number.isInteger(experienceYears) || experienceYears < 0 || experienceYears > 80)) { setNotice('Enter years of experience as a whole number from 0 to 80.'); return; }
     if (startingPrice !== null && (!Number.isFinite(startingPrice) || startingPrice < 0 || startingPrice > 999999)) { setNotice('Enter a starting price from GH₵ 0 to GH₵ 999,999, or leave it blank for quotes.'); return; }
     setBusy(true); setNotice('');
     try {
       const response = await apiRequest<{ message: string; profile?: Profile; phone_verification_required?: boolean; challenge_token?: string | null; phone?: string }>('/api/mobile/provider/profile', { method: 'PATCH', body: JSON.stringify({
-        name: name.trim(), phone: phone.trim() || null, bio: bio.trim() || null, years_experience: experienceYears,
+        name: name.trim(), email: email.trim(), profession: profession.trim(), phone: phone.trim() || null, bio: bio.trim() || null, years_experience: experienceYears,
         experience_summary: experience.trim() || null, city, service_area: area.trim() || null, location_address: address.trim() || null,
-        service_mode: serviceMode, starting_price: startingPrice,
+        location_latitude: lat, location_longitude: lng, service_mode: serviceMode, starting_price: startingPrice,
       }) }, token);
       if (response.phone_verification_required) {
         if (!response.challenge_token) throw new Error('Your profile was saved, but we could not start phone verification. Please try again.');
@@ -122,7 +129,7 @@ export default function ProviderProfileScreen() {
         router.push({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone ?? phone, phoneChange: '1' } });
         return;
       }
-      if (response.profile) updateUser({ ...user, name: response.profile.name, phone: response.profile.phone, city: response.profile.city } as LocalProUser);
+      if (response.profile) updateUser({ ...user, name: response.profile.name, email: response.profile.email, profession: response.profile.profession, phone: response.profile.phone, city: response.profile.city } as LocalProUser);
       setEditing(false); setNotice(response.message); await reload();
     } catch (cause) { setNotice(cause instanceof ApiError ? Object.values(cause.errors).flat()[0] ?? cause.message : cause instanceof Error ? cause.message : 'Could not save profile.'); }
     finally { setBusy(false); }
@@ -192,9 +199,9 @@ export default function ProviderProfileScreen() {
     {section === 'profile' ? <View style={styles.panel}><SectionHeading title={editing ? 'Edit public profile' : 'Professional details'} action={editing ? 'Cancel' : 'Edit'} onAction={() => { setEditing(!editing); setNotice(''); }} />
       {editing ? <>
         <View style={styles.photoRow}>{profile?.photo_url ? <Image source={{ uri: profile.photo_url }} style={styles.photoPreview} /> : <View style={styles.photoPlaceholder}><Text style={styles.photoPlaceholderText}>{(profile?.name ?? 'P').charAt(0)}</Text></View>}<View style={styles.photoCopy}><Text style={styles.photoTitle}>Profile photo</Text><Text style={styles.photoHint}>JPG, PNG or WebP · up to 2 MB</Text><Pressable disabled={uploading} onPress={() => void chooseProfilePhoto()} style={styles.photoButton}>{uploading ? <ActivityIndicator color={colors.blue} size="small" /> : <Text style={styles.photoButtonText}>Choose photo</Text>}</Pressable></View></View>
-        <Field label="Display name" value={name} onChangeText={setName} /><Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" /><Field label="About your work" value={bio} onChangeText={setBio} multiline /><Field label="Years of experience" value={years} onChangeText={setYears} keyboardType="number-pad" /><Field label="Experience and training" value={experience} onChangeText={setExperience} multiline />
+        <Field label="Display name" value={name} onChangeText={setName} /><Field label="Account email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} /><Field label="Professional service or trade" value={profession} onChangeText={setProfession} /><Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" /><Field label="About your work" value={bio} onChangeText={setBio} multiline /><Field label="Years of experience" value={years} onChangeText={setYears} keyboardType="number-pad" /><Field label="Experience and training" value={experience} onChangeText={setExperience} multiline />
         <Text style={styles.fieldLabel}>Main town</Text>{configError ? <Text style={styles.errorText}>Could not load service areas: {configError}</Text> : null}<View style={styles.chips}>{(config?.cities ?? []).map((item) => <FilterPill key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</View>
-        <Field label="Communities served" value={area} onChangeText={setArea} placeholder="Ho and nearby communities" /><Field label="Business landmark or public address" value={address} onChangeText={setAddress} placeholder="Optional; only add a public location" />
+        <Field label="Communities served" value={area} onChangeText={setArea} placeholder="Ho and nearby communities" /><Field label="Business landmark or public address" value={address} onChangeText={setAddress} placeholder="Optional; only add a public location" /><Text style={styles.panelSub}>Optional public map pin coordinates. Leave both blank to hide your pin.</Text><View style={styles.timeRow}><Field label="Latitude" value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" /><Field label="Longitude" value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" /></View>
         <Text style={styles.fieldLabel}>Where you work</Text><View style={styles.chips}>{([{ key: 'both', label: 'Both locations' }, { key: 'customer_location', label: 'Travel to customers' }, { key: 'provider_location', label: 'Customers visit me' }] as const).map((item) => <FilterPill key={item.key} label={item.label} selected={serviceMode === item.key} onPress={() => setServiceMode(item.key)} />)}</View>
         <Field label="Starting price (GH₵)" value={price} onChangeText={setPrice} keyboardType="decimal-pad" />
         <Pressable onPress={() => void saveProfile()} disabled={busy} style={styles.primary}>{busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryText}>Save profile</Text>}</Pressable>

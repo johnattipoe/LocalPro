@@ -15,10 +15,11 @@ function errorMessage(error: unknown) {
 
 export default function LoginScreen() {
   const router = useRouter();
-  const { signIn, loading } = useAuth();
+  const { signIn, signInWithSocial, loading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [socialBusy, setSocialBusy] = useState<'google' | 'facebook' | null>(null);
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
 
@@ -33,12 +34,30 @@ export default function LoginScreen() {
         router.replace({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone, message: response.message, smsSent: response.sms_sent ? '1' : '0' } });
         return;
       }
-      router.replace(response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/account' : '/(tabs)/home');
+      router.replace((response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/admin' : '/(tabs)/home') as never);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
       setBusy(false);
     }
+  };
+
+  const socialSignIn = async (provider: 'google' | 'facebook') => {
+    setError(''); setSocialBusy(provider);
+    try {
+      const response = await signInWithSocial(provider);
+      if ('verification_required' in response) {
+        if ('needs_phone' in response) {
+          router.replace({ pathname: '/social-phone', params: { socialToken: response.social_token } } as never);
+          return;
+        }
+        if (!response.challenge_token) throw new Error(response.message || 'Phone verification is required.');
+        router.replace({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone, message: response.message, smsSent: response.sms_sent ? '1' : '0' } });
+        return;
+      }
+      router.replace((response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/admin' : '/(tabs)/home') as never);
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { setSocialBusy(null); }
   };
 
   if (loading) return <AuthPage title="Welcome back" subtitle="Checking your LocalPro account…"><AuthMessage message="Loading your secure session." /></AuthPage>;
@@ -53,6 +72,7 @@ export default function LoginScreen() {
       <View style={styles.row}><View /><AuthLink label="Forgot password?" onPress={() => router.push('/forgot-password')} /></View>
       <AuthMessage message={error} error />
       <AuthButton label="Sign in" busy={busy} onPress={submit} />
+      <View style={styles.socialButtons}><AuthButton label={socialBusy === 'google' ? 'Opening Google…' : 'Continue with Google'} busy={socialBusy === 'google'} onPress={() => void socialSignIn('google')} /><AuthButton label={socialBusy === 'facebook' ? 'Opening Facebook…' : 'Continue with Facebook'} busy={socialBusy === 'facebook'} onPress={() => void socialSignIn('facebook')} /></View>
       <View style={styles.bottomRow}><Text style={styles.bottomText}>New to LocalPro?</Text><AuthLink label="Create account" onPress={() => router.push('/register')} /></View>
     </AuthPage>
   );
@@ -65,4 +85,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -3 },
   bottomRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, marginTop: 8 },
   bottomText: { color: colors.muted, fontSize: 12 },
+  socialButtons: { gap: 8, marginTop: 2 },
 });

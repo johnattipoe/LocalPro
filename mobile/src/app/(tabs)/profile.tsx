@@ -41,6 +41,7 @@ function CustomerProfileScreen() {
   const reviewDueCount = reviewData?.review_due_count ?? reviewData?.review_due.length ?? 0;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [city, setCity] = useState('Ho');
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ function CustomerProfileScreen() {
   useEffect(() => {
     if (!data?.user) return;
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate editable profile fields after the profile request resolves.
-    setName(data.user.name); setPhone(data.user.phone ?? ''); setCity(data.user.city ?? 'Ho');
+    setName(data.user.name); setEmail(data.user.email); setPhone(data.user.phone ?? ''); setCity(data.user.city ?? 'Ho');
   }, [data?.user]);
   useEffect(() => {
     if (!config?.cities.length || config.cities.includes(city)) return;
@@ -90,7 +91,7 @@ function CustomerProfileScreen() {
     if (!token) return;
     setBusy(true); setNotice('');
     try {
-      const response = await apiRequest<{ user?: CustomerProfile['user']; message: string; phone_verification_required?: boolean; challenge_token?: string | null; phone?: string }>('/api/mobile/customer/profile', { method: 'PATCH', body: JSON.stringify({ name: name.trim(), phone: phone.trim() || null, city }) }, token);
+      const response = await apiRequest<{ user?: CustomerProfile['user']; message: string; phone_verification_required?: boolean; challenge_token?: string | null; phone?: string }>('/api/mobile/customer/profile', { method: 'PATCH', body: JSON.stringify({ name: name.trim(), email: email.trim(), phone: phone.trim() || null, city }) }, token);
       if (response.phone_verification_required) {
         if (!response.challenge_token) throw new Error('Your profile was saved, but we could not start phone verification. Please try again.');
         setEditing(false);
@@ -122,6 +123,7 @@ function CustomerProfileScreen() {
       <View style={styles.accountCard}><SectionHeading title={editing ? 'Edit your details' : 'Account details'} action={editing ? 'Cancel' : 'Edit'} onAction={() => { setEditing(!editing); setNotice(''); }} />
         {editing ? <>
           <Text style={styles.label}>Full name</Text><TextInput value={name} onChangeText={setName} placeholder="Your name" style={styles.input} />
+          <Text style={styles.label}>Email address</Text><TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="you@example.com" style={styles.input} />
           <Text style={styles.label}>Phone number</Text><TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" placeholder="Add a contact number" style={styles.input} />
           <Text style={styles.label}>Your main service area</Text>{configError ? <Text style={styles.errorText}>Could not load service areas: {configError}</Text> : null}<View style={styles.cityRow}>{(config?.cities ?? []).map((item) => <FilterPill key={item} label={item} selected={city === item} onPress={() => setCity(item)} />)}</View>
           <Pressable onPress={() => void saveProfile()} disabled={busy} style={styles.saveButton}>{busy ? <ActivityIndicator color={colors.white} /> : <Text style={styles.saveText}>Save profile</Text>}</Pressable>

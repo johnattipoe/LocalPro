@@ -44,7 +44,7 @@ return [
                 'useTLS' => env('PUSHER_SCHEME', 'https') === 'https',
             ],
             'client_options' => [
-                'verify' => env('PUSHER_CA_BUNDLE') ?: (env('GEMINI_CA_BUNDLE') ?: true),
+                'verify' => env('PUSHER_CA_BUNDLE') ?: true,
             ],
         ],
 

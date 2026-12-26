@@ -25,6 +25,10 @@ export default function MoreScreen() {
   const unread = data?.conversations.reduce((total, conversation) => total + conversation.unread, 0) ?? 0;
   const personalItems: MenuItem[] = provider ? [
     { icon: '!', title: 'Notifications', detail: `${notificationData?.unread_count ?? 0} unread updates`, path: '/notifications', tone: '#fff1dc' },
+    { icon: '☷', title: 'Notification preferences', detail: 'Choose SMS update preferences', path: '/settings', tone: '#edf4ff' },
+    { icon: '✎', title: 'Quick replies', detail: 'Reusable messages for conversations', path: '/quick-replies', tone: '#eaf1ff' },
+    { icon: '◈', title: 'LocalPro Help', detail: 'Ask about using the app', path: '/assistant', tone: '#e6f7ef' },
+    { icon: '⌖', title: 'Map directory', detail: 'Open public provider pins in maps', path: '/map', tone: '#e6f7ef' },
     { icon: '?', title: 'Password & security', detail: 'Update your password and protect your account', path: '/security', tone: '#edf4ff' },
     { icon: '✉', title: 'Messages', detail: unread ? `${unread} new message${unread === 1 ? '' : 's'}` : 'Talk with your customers', path: '/messages', tone: '#eaf1ff' },
     { icon: '♙', title: 'Provider profile', detail: 'Edit your public business details', path: '/profile', tone: '#e6f7ef' },
@@ -32,6 +36,10 @@ export default function MoreScreen() {
     { icon: '★', title: 'Customer reviews', detail: 'See feedback on your work', path: '/profile?section=reviews', tone: '#fff5e8' },
   ] : [
     { icon: '!', title: 'Notifications', detail: `${notificationData?.unread_count ?? 0} unread updates`, path: '/notifications', tone: '#fff1dc' },
+    { icon: '☷', title: 'Notification preferences', detail: 'Choose SMS update preferences', path: '/settings', tone: '#edf4ff' },
+    { icon: '✎', title: 'Quick replies', detail: 'Reusable messages for conversations', path: '/quick-replies', tone: '#eaf1ff' },
+    { icon: '◈', title: 'LocalPro Help', detail: 'Ask about using the app', path: '/assistant', tone: '#e6f7ef' },
+    { icon: '⌖', title: 'Map directory', detail: 'Open public provider pins in maps', path: '/map', tone: '#e6f7ef' },
     { icon: '?', title: 'Password & security', detail: 'Update your password and protect your account', path: '/security', tone: '#edf4ff' },
     { icon: '₵', title: 'Payments', detail: 'View completed and pending payments', path: '/payments', tone: '#e6f7ef' },
     { icon: '✉', title: 'Messages', detail: unread ? `${unread} new message${unread === 1 ? '' : 's'}` : 'Chat with your professional', path: '/messages', tone: '#eaf1ff' },

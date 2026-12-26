@@ -18,8 +18,8 @@ class NotificationService
             'data' => $pushData,
         ]);
 
-        if (in_array('sms', $channels, true) && $recipient->sms_notifications_enabled && $recipient->phone) {
-            $this->sms->send($recipient->phone, "{$title}: {$body}");
+        if (in_array('sms', $channels, true)) {
+            $this->sendSms($recipient, "{$title}: {$body}");
         }
 
         if (in_array('push', $channels, true)) {
@@ -27,5 +27,14 @@ class NotificationService
         }
 
         return $notification;
+    }
+
+    public function sendSms(User $recipient, string $body): ?array
+    {
+        if (! $recipient->sms_notifications_enabled || ! $recipient->sms_consent_at || ! $recipient->phone_verified || ! $recipient->phone) {
+            return null;
+        }
+
+        return $this->sms->send($recipient->phone, $body, $recipient->id);
     }
 }

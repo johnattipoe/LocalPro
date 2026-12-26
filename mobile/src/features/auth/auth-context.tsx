@@ -1,8 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { ApiError, apiRequest } from '@/services/api/client';
+import { ApiError, apiRequest, API_BASE_URL } from '@/services/api/client';
 
 const TOKEN_KEY = 'localpro.mobile.token';
 const USER_KEY = 'localpro.mobile.user';
@@ -27,6 +29,7 @@ export type PhoneVerificationRequired = {
   message: string;
   sms_sent: boolean;
 };
+export type SocialPhoneRequired = { verification_required: true; needs_phone: true; social_token: string; challenge_token: null; phone: ''; message: string; sms_sent: false };
 type PhoneChangeVerified = { message: string; user: LocalProUser };
 type AuthResult = AuthResponse | PhoneVerificationRequired;
 type AuthContextValue = {
@@ -34,6 +37,9 @@ type AuthContextValue = {
   token: string | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
+  signInWithSocial: (provider: 'google' | 'facebook', role?: 'customer' | 'provider') => Promise<AuthResult | SocialPhoneRequired>;
+  connectGoogleCalendar: () => Promise<{ connected: boolean; message: string }>;
+  disconnectGoogleCalendar: () => Promise<{ connected: boolean; message: string }>;
   signUp: (details: Record<string, string>) => Promise<AuthResult>;
   verifyPhone: (challengeToken: string, code: string) => Promise<AuthResponse | PhoneChangeVerified>;
   resendPhoneCode: (challengeToken: string) => Promise<{ message: string }>;
@@ -167,6 +173,40 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return 'verification_required' in response ? response : saveSession(response);
   }, [saveSession]);
 
+  const signInWithSocial = useCallback(async (provider: 'google' | 'facebook', role: 'customer' | 'provider' = 'customer') => {
+    const redirectUri = Linking.createURL('oauth');
+    const authUrl = `${API_BASE_URL}/auth/${provider}/redirect?mobile=1&role=${role}`;
+    const browserResult = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+    if (browserResult.type !== 'success') throw new Error('Social sign-in was cancelled.');
+    const code = new URL(browserResult.url).searchParams.get('code');
+    if (!code) throw new Error('Social sign-in did not return a secure app code. Please try again.');
+    const exchanged = await apiRequest<AuthResponse & { verification_required?: boolean }>('/api/mobile/auth/social/exchange', {
+      method: 'POST', body: JSON.stringify({ code }),
+    });
+    if (exchanged.verification_required) {
+      return { verification_required: true, needs_phone: true, social_token: exchanged.token, challenge_token: null, phone: '', message: 'Add and verify your mobile number to finish signing in.', sms_sent: false } as SocialPhoneRequired;
+    }
+    return saveSession(exchanged);
+  }, [saveSession]);
+
+  const connectGoogleCalendar = useCallback(async () => {
+    if (!token || !user) throw new Error('Sign in before connecting Google Calendar.');
+    const redirectUri = Linking.createURL('oauth');
+    const authUrl = `${API_BASE_URL}/auth/google/redirect?mobile=1&calendar=1&link_user_id=${user.id}`;
+    const browserResult = await WebBrowser.openAuthSessionAsync(authUrl, redirectUri);
+    if (browserResult.type !== 'success') throw new Error('Google Calendar connection was cancelled.');
+    const code = new URL(browserResult.url).searchParams.get('code');
+    if (!code) throw new Error('Google did not return a secure Calendar connection code. Please try again.');
+    return apiRequest<{ connected: boolean; message: string }>('/api/mobile/auth/calendar/exchange', {
+      method: 'POST', body: JSON.stringify({ code }),
+    }, token);
+  }, [token, user]);
+
+  const disconnectGoogleCalendar = useCallback(() => {
+    if (!token) throw new Error('Sign in before disconnecting Google Calendar.');
+    return apiRequest<{ connected: boolean; message: string }>('/api/mobile/auth/calendar', { method: 'DELETE' }, token);
+  }, [token]);
+
   const signUp = useCallback(async (details: Record<string, string>) => {
     const response = await apiRequest<AuthResponse | PhoneVerificationRequired>('/api/mobile/auth/register', {
       method: 'POST', body: JSON.stringify(details),
@@ -211,7 +251,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(null);
   }, [token]);
 
-  const value = useMemo(() => ({ user, token, loading, signIn, signUp, verifyPhone, resendPhoneCode, changePendingPhone, signOut, updateUser }), [user, token, loading, signIn, signUp, verifyPhone, resendPhoneCode, changePendingPhone, signOut, updateUser]);
+  const value = useMemo(() => ({ user, token, loading, signIn, signInWithSocial, connectGoogleCalendar, disconnectGoogleCalendar, signUp, verifyPhone, resendPhoneCode, changePendingPhone, signOut, updateUser }), [user, token, loading, signIn, signInWithSocial, connectGoogleCalendar, disconnectGoogleCalendar, signUp, verifyPhone, resendPhoneCode, changePendingPhone, signOut, updateUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

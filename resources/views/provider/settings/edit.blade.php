@@ -72,6 +72,31 @@
             </div>
         </section>
 
+        <section class="account-profile-card" aria-labelledby="provider-sms-title">
+            <header class="account-profile-card-header">
+                <span class="account-profile-card-icon" aria-hidden="true"><i data-lucide="message-square"></i></span>
+                <div>
+                    <h3 id="provider-sms-title">SMS booking updates</h3>
+                    <p>Opt in to request, booking, payout, cancellation, and reminder updates by SMS. A verified phone number is required; you can opt out here at any time.</p>
+                </div>
+            </header>
+            <div class="account-profile-card-body">
+                @if(session('status'))
+                    <div class="account-profile-alert" role="status">✓ {{ session('status') }}</div>
+                @endif
+                <form method="POST" action="{{ route('provider.settings.sms') }}">
+                    @csrf
+                    @method('PATCH')
+                    <label class="account-profile-field">
+                        <span><input type="checkbox" name="sms_notifications_enabled" value="1" {{ $user->sms_notifications_enabled && $user->sms_consent_at ? 'checked' : '' }}> I agree to receive LocalPro SMS updates</span>
+                    </label>
+                    <div class="account-profile-actions">
+                        <button class="account-profile-submit" type="submit">Save SMS preference</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
         <section id="change-password" class="account-profile-card" aria-labelledby="provider-password-title">
             <header class="account-profile-card-header">
                 <span class="account-profile-card-icon is-security" aria-hidden="true"><i data-lucide="lock-keyhole"></i></span>

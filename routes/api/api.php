@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\PaymentController\PaymentController;
 use App\Http\Controllers\Api\MobileAuthController\MobileAuthController;
 use App\Http\Controllers\Api\MobileDataController\MobileDataController;
+use App\Http\Controllers\Customer\BookingController\CalendarController;
 use App\Http\Controllers\PhoneVerificationController\PhoneVerificationController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,9 +32,13 @@ Route::prefix('mobile/auth')->group(function () {
     Route::post('/change-phone', [PhoneVerificationController::class, 'mobileChangePhone'])->middleware('throttle:5,1');
     Route::post('/forgot-password', [MobileAuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
     Route::post('/reset-password', [MobileAuthController::class, 'resetPassword'])->middleware('throttle:10,1');
+    Route::post('/social/exchange', [MobileAuthController::class, 'exchangeSocialCode'])->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [MobileAuthController::class, 'logout']);
+        Route::post('/social/phone', [MobileAuthController::class, 'startSocialPhoneVerification'])->middleware('throttle:5,1');
+        Route::post('/calendar/exchange', [MobileAuthController::class, 'exchangeCalendarCode'])->middleware('throttle:5,1');
+        Route::delete('/calendar', [MobileAuthController::class, 'disconnectCalendar']);
         Route::middleware('phone.verified')->group(function () {
             Route::get('/user', [MobileAuthController::class, 'user']);
             Route::patch('/password', [MobileDataController::class, 'changeMobilePassword'])->middleware('throttle:5,1');
@@ -42,6 +47,30 @@ Route::prefix('mobile/auth')->group(function () {
 });
 
 Route::prefix('mobile')->middleware(['auth:sanctum', 'phone.verified'])->group(function () {
+    Route::get('/customer/calendar/status', [CalendarController::class, 'mobileStatus']);
+    Route::post('/customer/bookings/{booking}/calendar/sync', [CalendarController::class, 'mobileSync'])->middleware('throttle:10,1');
+    Route::delete('/customer/bookings/{booking}/calendar', [CalendarController::class, 'mobileUnsync'])->middleware('throttle:10,1');
+    Route::get('/admin/overview', [MobileDataController::class, 'adminOverview']);
+    Route::get('/admin/analytics', [MobileDataController::class, 'adminAnalytics']);
+    Route::get('/admin/settings', [MobileDataController::class, 'adminPlatformSettings']);
+    Route::put('/admin/settings', [MobileDataController::class, 'adminUpdatePlatformSettings'])->middleware('throttle:10,1');
+    Route::get('/admin/providers', [MobileDataController::class, 'adminProviders']);
+    Route::patch('/admin/providers/{provider}/review', [MobileDataController::class, 'adminReviewProvider']);
+    Route::get('/admin/provider-documents/{verification}', [MobileDataController::class, 'adminProviderDocument']);
+    Route::get('/admin/users', [MobileDataController::class, 'adminUsers']);
+    Route::patch('/admin/users/{user}/toggle', [MobileDataController::class, 'adminToggleUser']);
+    Route::get('/admin/categories', [MobileDataController::class, 'adminCategories']);
+    Route::patch('/admin/categories/{category}/toggle', [MobileDataController::class, 'adminToggleCategory']);
+    Route::post('/admin/categories', [MobileDataController::class, 'adminCreateCategory']);
+    Route::put('/admin/categories/{category}', [MobileDataController::class, 'adminUpdateCategory']);
+    Route::get('/admin/payouts', [MobileDataController::class, 'adminPayouts']);
+    Route::patch('/admin/payouts/{payout}', [MobileDataController::class, 'adminUpdatePayout']);
+    Route::get('/admin/support', [MobileDataController::class, 'adminSupportTickets']);
+    Route::patch('/admin/support/{ticket}', [MobileDataController::class, 'adminUpdateSupportTicket']);
+    Route::get('/admin/bookings', [MobileDataController::class, 'adminBookings']);
+    Route::get('/admin/payments', [MobileDataController::class, 'adminPayments']);
+    Route::get('/admin/reviews', [MobileDataController::class, 'adminReviews']);
+    Route::patch('/admin/reviews/{review}/toggle', [MobileDataController::class, 'adminToggleReview']);
     Route::get('/customer/home', [MobileDataController::class, 'customerHome']);
     Route::get('/customer/services', [MobileDataController::class, 'services']);
     Route::get('/customer/professionals/{providerProfile}', [MobileDataController::class, 'customerProfessional']);
@@ -49,6 +78,7 @@ Route::prefix('mobile')->middleware(['auth:sanctum', 'phone.verified'])->group(f
     Route::post('/customer/requests', [MobileDataController::class, 'createRequest'])->middleware('throttle:20,1');
     Route::patch('/customer/requests/{serviceRequest}/cancel', [MobileDataController::class, 'cancelCustomerRequest']);
     Route::get('/customer/bookings', [MobileDataController::class, 'customerBookings']);
+    Route::patch('/customer/bookings/{booking}/recurrence', [MobileDataController::class, 'updateCustomerBookingRecurrence']);
     Route::get('/customer/payments', [MobileDataController::class, 'customerPayments']);
     Route::post('/customer/requests/{serviceRequest}/pay', [MobileDataController::class, 'initializeCustomerPayment'])->middleware('throttle:10,1');
     Route::post('/customer/payments/verify', [MobileDataController::class, 'verifyCustomerPayment'])->middleware('throttle:20,1');
@@ -59,6 +89,11 @@ Route::prefix('mobile')->middleware(['auth:sanctum', 'phone.verified'])->group(f
     Route::delete('/customer/favorites/{providerProfile}', [MobileDataController::class, 'removeCustomerFavorite']);
     Route::get('/customer/reviews', [MobileDataController::class, 'customerReviews']);
     Route::post('/customer/requests/{serviceRequest}/review', [MobileDataController::class, 'storeCustomerReview'])->middleware('throttle:10,1');
+
+    Route::get('/account/preferences', [MobileDataController::class, 'notificationPreferences']);
+    Route::patch('/account/preferences', [MobileDataController::class, 'updateNotificationPreferences']);
+    Route::get('/quick-replies', [MobileDataController::class, 'quickReplies']);
+    Route::post('/quick-replies', [MobileDataController::class, 'createQuickReply'])->middleware('throttle:20,1');
 
     Route::get('/provider/dashboard', [MobileDataController::class, 'providerDashboard']);
     Route::get('/provider/profile', [MobileDataController::class, 'providerAccount']);

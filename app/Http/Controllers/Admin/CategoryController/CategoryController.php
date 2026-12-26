@@ -15,10 +15,12 @@ class CategoryController extends Controller
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
+            'visibility' => ['nullable', 'in:active,hidden'],
         ]);
         $search = trim($validated['search'] ?? '');
 
         $categories = ServiceCategory::withCount(['serviceRequests', 'providerServices'])
+            ->when(isset($validated['visibility']), fn ($query) => $query->where('is_active', $validated['visibility'] === 'active'))
             ->when($search !== '', function ($query) use ($search) {
                 $term = '%' . $search . '%';
                 $query->where(function ($query) use ($term) {
@@ -32,7 +34,11 @@ class CategoryController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('admin.categories.index', compact('categories', 'search'));
+        return view('admin.categories.index', [
+            'categories' => $categories,
+            'search' => $search,
+            'visibility' => $validated['visibility'] ?? '',
+        ]);
     }
 
     public function store(Request $request)

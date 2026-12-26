@@ -16,7 +16,7 @@ function errorMessage(error: unknown) {
 
 export default function RegisterScreen() {
   const router = useRouter();
-  const { signUp } = useAuth();
+  const { signUp, signInWithSocial } = useAuth();
   const { config, loading: configLoading, error: configError } = usePlatformConfig();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -27,6 +27,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [busy, setBusy] = useState(false);
+  const [socialBusy, setSocialBusy] = useState<'google' | 'facebook' | null>(null);
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
 
@@ -60,6 +61,25 @@ export default function RegisterScreen() {
     }
   };
 
+  const socialRegister = async (provider: 'google' | 'facebook') => {
+    if (!config?.registration_open) return setError('Registration is currently unavailable.');
+    setSocialBusy(provider); setError('');
+    try {
+      const response = await signInWithSocial(provider, role);
+      if ('verification_required' in response) {
+        if ('needs_phone' in response) {
+          router.replace({ pathname: '/social-phone', params: { socialToken: response.social_token } } as never);
+          return;
+        }
+        if (!response.challenge_token) throw new Error(response.message || 'Phone verification is required.');
+        router.replace({ pathname: '/verify-phone', params: { challengeToken: response.challenge_token, phone: response.phone, message: response.message, smsSent: response.sms_sent ? '1' : '0' } });
+        return;
+      }
+      router.replace((response.user.role === 'provider' ? '/(tabs)/provider' : '/(tabs)/home') as never);
+    } catch (cause) { setError(errorMessage(cause)); }
+    finally { setSocialBusy(null); }
+  };
+
   return (
     <AuthPage title="Create your account" subtitle="Join your local community and get more done with LocalPro.">
       <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.fields}>
@@ -86,6 +106,7 @@ export default function RegisterScreen() {
       </ScrollView>
       <AuthMessage message={error} error />
       {config?.registration_open ? <AuthButton label={role === 'provider' ? 'Create provider account' : 'Create account'} busy={busy} onPress={submit} /> : null}
+      {config?.registration_open ? <View style={styles.socialButtons}><AuthButton label={socialBusy === 'google' ? 'Opening Google…' : `Continue with Google as ${role}`} busy={socialBusy === 'google'} onPress={() => void socialRegister('google')} /><AuthButton label={socialBusy === 'facebook' ? 'Opening Facebook…' : `Continue with Facebook as ${role}`} busy={socialBusy === 'facebook'} onPress={() => void socialRegister('facebook')} /></View> : null}
       <View style={styles.footer}><Text style={styles.footerText}>Already have an account?</Text><AuthLink label="Sign in" onPress={() => router.replace('/login')} /></View>
     </AuthPage>
   );
@@ -111,4 +132,5 @@ const styles = StyleSheet.create({
   visibilityText: { color: colors.blue, fontSize: 11, fontWeight: '800' },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, marginTop: 7 },
   footerText: { color: colors.muted, fontSize: 12 },
+  socialButtons: { gap: 8, marginTop: 8 },
 });

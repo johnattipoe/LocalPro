@@ -28,6 +28,7 @@ class User extends Authenticatable
         'is_active',
         'password',
         'phone_verification_required',
+        'sms_notifications_enabled',
     ];
 
     /**
@@ -49,6 +50,8 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
         'phone_verified' => 'boolean',
+        'sms_notifications_enabled' => 'boolean',
+        'sms_consent_at' => 'datetime',
         'phone_verification_required' => 'boolean',
     ];
 

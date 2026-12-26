@@ -66,7 +66,7 @@ class PhoneVerificationService
         }
 
         RateLimiter::hit($rateKey, 3600);
-        $result = $this->sms->send($phone, "Your LocalPro verification code is {$code}. It expires in {$this->settings->get('otp_expiry_minutes')} minutes.");
+        $result = $this->sms->send($phone, "Your LocalPro verification code is {$code}. It expires in {$this->settings->get('otp_expiry_minutes')} minutes.", $user->id);
 
         return [
             'success' => $result['success'],
@@ -105,7 +105,7 @@ class PhoneVerificationService
         ])->save();
 
         RateLimiter::hit($rateKey, 3600);
-        $result = $this->sms->send($challenge->phone, "Your LocalPro verification code is {$code}. It expires in {$this->settings->get('otp_expiry_minutes')} minutes.");
+        $result = $this->sms->send($challenge->phone, "Your LocalPro verification code is {$code}. It expires in {$this->settings->get('otp_expiry_minutes')} minutes.", $user->id);
 
         return [
             'success' => $result['success'],

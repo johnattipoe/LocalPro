@@ -62,6 +62,14 @@ class PayoutService
                 'status' => 'requested',
             ]);
 
+            $this->notifications->send(
+                $user,
+                'Payout requested',
+                'Your payout request for GHS '.number_format((float) $payout->amount, 2).' was submitted.',
+                ['in_app', 'push', 'sms'],
+                ['path' => '/earnings', 'payout_id' => $payout->id]
+            );
+
             User::where('role', 'admin')->where('is_active', true)->get()->each(function (User $admin) use ($user, $payout) {
                 $this->notifications->send(
                     $admin,
@@ -105,6 +113,15 @@ class PayoutService
                     ? 'Your payout was recorded as paid. Transfer reference: ' . $reference . '.'
                     : 'Your payout request was ' . $status . ($note ? ': ' . $note : '.'),
                 ['in_app', 'push'], ['path' => '/earnings', 'payout_id' => $lockedPayout->id]
+            );
+            $smsStatus = match ($status) {
+                'approved' => 'approved',
+                'paid' => 'marked as paid',
+                default => 'rejected',
+            };
+            $this->notifications->sendSms(
+                $lockedPayout->requester,
+                'Payout update: Your GHS '.number_format((float) $lockedPayout->amount, 2).' payout request was '.$smsStatus.'.'
             );
         });
     }

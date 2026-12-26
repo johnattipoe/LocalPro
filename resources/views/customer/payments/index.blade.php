@@ -5,6 +5,19 @@
 <div class="cp-flash" role="note">@if(config('services.paystack.secret_key'))When a job is complete and its final price is set, you can pay securely through Paystack. LocalPro only records a payment after the transaction is verified.@elseOnline checkout has not been configured yet. Contact LocalPro support to arrange payment.@endif</div>
 @if(session('status'))<div class="cp-flash" role="status">{{ session('status') }}</div>@endif
 @if($errors->has('payment'))<div class="cp-flash cp-flash-error" role="alert">{{ $errors->first('payment') }}</div>@endif
+<form class="cp-list-filter" method="GET" action="{{ route('customer.payments.index') }}">
+    <input type="search" name="q" value="{{ $search }}" maxlength="100" placeholder="Search service, professional, or reference" aria-label="Search payment records">
+    <select name="status" aria-label="Filter payments by status">
+        <option value="">All payment statuses</option>
+        @foreach(['pending' => 'Pending', 'paid' => 'Paid', 'failed' => 'Failed'] as $state => $label)
+            <option value="{{ $state }}" @selected(($filters['status'] ?? '') === $state)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <button type="submit">Filter</button>
+    @if($search !== '' || ($filters['status'] ?? '') !== '')
+        <a href="{{ route('customer.payments.index') }}">Clear</a>
+    @endif
+</form>
 <section class="cp-panel cp-list-panel cp-payment-history">
     @forelse($payments as $payment)
         <article class="cp-record-row">

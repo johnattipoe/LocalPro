@@ -9,6 +9,13 @@ use Tests\TestCase;
 
 class ChatControllerTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutMiddleware(\App\Http\Middleware\ApplyPlatformSettings::class);
+    }
+
     public function test_it_uses_the_gemini_interactions_api_and_returns_model_output(): void
     {
         Config::set('services.gemini.api_key', 'test-api-key');
@@ -64,6 +71,28 @@ class ChatControllerTest extends TestCase
                 'message' => 'The assistant is temporarily unavailable. Please try again or contact support.',
             ])
             ->assertDontSee('Private provider response');
+    }
+
+    public function test_it_uses_the_system_certificate_store_when_the_configured_ca_bundle_is_missing(): void
+    {
+        Config::set('services.gemini.api_key', 'test-api-key');
+        Config::set('services.gemini.ca_bundle', 'C:/missing/render-ca-bundle.crt');
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/interactions' => Http::response([
+                'steps' => [[
+                    'type' => 'model_output',
+                    'content' => [['type' => 'text', 'text' => 'I can help with that.']],
+                ]],
+            ]),
+        ]);
+
+        $this->postJson(route('assistant.chat'), [
+            'messages' => [['role' => 'user', 'text' => 'Hello']],
+        ])
+            ->assertOk()
+            ->assertJson(['reply' => 'I can help with that.']);
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://generativelanguage.googleapis.com/v1beta/interactions');
     }
 
     public function test_it_does_not_call_gemini_when_the_last_message_is_not_from_the_user(): void

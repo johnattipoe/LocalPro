@@ -14,12 +14,36 @@ class BookingController extends Controller
 
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,accepted,declined,completed,cancelled'],
+        ]);
+        $search = trim($filters['q'] ?? '');
+
         $bookings = Booking::with(['serviceRequest.category', 'provider.user', 'payments', 'occurrences'])
             ->where('customer_id', $request->user()->id)
             ->whereNull('parent_booking_id')
-            ->latest()->paginate(10);
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($search, $term) {
+                    if (ctype_digit($search)) {
+                        $matches->where('id', (int) $search);
+                    }
 
-        return view('customer.bookings.index', compact('bookings'));
+                    $matches->orWhereHas('provider.user', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('serviceRequest', function ($related) use ($term) {
+                            $related->where('description', 'like', $term)
+                                ->orWhere('city', 'like', $term)
+                                ->orWhereHas('category', fn ($category) => $category->where('name', 'like', $term));
+                        });
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('customer.bookings.index', compact('bookings', 'filters', 'search'));
     }
 
     public function show(Request $request, Booking $booking)

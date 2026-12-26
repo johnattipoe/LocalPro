@@ -16,6 +16,9 @@
     },
     "android": {
       "package": "com.localpro.mobile",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0755D9",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

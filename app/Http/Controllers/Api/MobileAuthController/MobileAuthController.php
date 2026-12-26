@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\MobileAuthController;
 
 use App\Http\Controllers\Controller\Controller;
 use App\Models\ProviderProfile;
+use App\Models\GoogleCalendarConnection;
 use App\Models\User;
 use App\Notifications\MobileResetPasswordNotification\MobileResetPasswordNotification;
 use App\Services\PhoneVerificationService\GhanaPhoneNumber;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rule;
@@ -140,6 +142,77 @@ class MobileAuthController extends Controller
         }
 
         return response()->json(['message' => 'You have been logged out.']);
+    }
+
+    public function exchangeSocialCode(Request $request)
+    {
+        $data = $request->validate(['code' => ['required', 'string', 'max:120']]);
+        $userId = Cache::pull('mobile_social_auth:'.hash('sha256', $data['code']));
+        if (! $userId || is_array($userId)) {
+            return response()->json(['message' => 'This social sign-in link expired or was already used. Please try again.'], 422);
+        }
+        $user = User::find($userId);
+        abort_unless($user && $user->is_active, 403, 'This account cannot sign in.');
+        return response()->json([
+            'token' => $user->createToken('localpro-mobile-social')->plainTextToken,
+            'user' => $this->userPayload($user),
+            'verification_required' => (bool) $user->phone_verification_required && ! $user->phone_verified,
+        ]);
+    }
+
+    public function exchangeCalendarCode(Request $request)
+    {
+        abort_unless($request->user()->is_active, 403, 'This account cannot connect Google Calendar.');
+        $data = $request->validate(['code' => ['required', 'string', 'max:120']]);
+        $payload = Cache::pull('mobile_social_auth:'.hash('sha256', $data['code']));
+        abort_unless(is_array($payload) && ($payload['purpose'] ?? null) === 'calendar_link', 422, 'This Google Calendar connection expired or was already used.');
+        abort_unless((int) ($payload['user_id'] ?? 0) === (int) $request->user()->id, 403, 'This connection was started for another LocalPro account.');
+        abort_unless(is_string($payload['access_token'] ?? null) && $payload['access_token'] !== '', 422, 'Google did not provide a Calendar access token.');
+
+        $connection = GoogleCalendarConnection::where('user_id', $request->user()->id)->first();
+        if (! $connection) {
+            $connection = (new GoogleCalendarConnection())->forceFill(['user_id' => $request->user()->id]);
+        }
+        $refreshToken = $payload['refresh_token'] ?? $connection->refresh_token;
+        abort_unless(is_string($refreshToken) && $refreshToken !== '', 422, 'Google did not provide a refresh token. Reconnect and approve Calendar access.');
+        $credentials = [
+            'access_token' => $payload['access_token'],
+            'refresh_token' => $refreshToken,
+            'expires_at' => now()->addSeconds(max(60, (int) ($payload['expires_in'] ?? 3600))),
+        ];
+        $connection->forceFill($credentials)->save();
+
+        return response()->json(['connected' => true, 'message' => 'Google Calendar is connected.']);
+    }
+
+    public function disconnectCalendar(Request $request)
+    {
+        GoogleCalendarConnection::where('user_id', $request->user()->id)->delete();
+
+        return response()->json(['connected' => false, 'message' => 'Google Calendar is disconnected.']);
+    }
+
+    public function startSocialPhoneVerification(Request $request, PhoneVerificationService $verification)
+    {
+        $user = $request->user();
+        abort_unless($user && $user->is_active, 403);
+        abort_if($user->phone_verified, 422, 'Your phone number is already verified.');
+        $data = $request->validate(['phone' => ['required', 'string', 'max:32']]);
+        $phone = GhanaPhoneNumber::normalize($data['phone']);
+        if (! $phone) {
+            return response()->json(['message' => 'Enter a valid Ghanaian mobile number.'], 422);
+        }
+        $request->merge(['phone' => $phone]);
+        $request->validate(['phone' => [Rule::unique('users', 'phone')->ignore($user->id)]]);
+        $user->forceFill(['phone' => $phone])->save();
+        $result = $verification->send($user, $phone, 'signup');
+        if (empty($result['challenge_token'])) {
+            return response()->json(['message' => $result['error'] ?? 'Could not start phone verification.'], 429);
+        }
+        return response()->json([
+            'message' => $result['success'] ? 'Enter the code sent to your phone.' : ($result['error'] ?? 'Phone verification is required.'),
+            'challenge_token' => $result['challenge_token'], 'phone' => $phone, 'sms_sent' => (bool) $result['success'],
+        ]);
     }
 
     public function user(Request $request)

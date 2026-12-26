@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/features/auth/auth-context.tsx",
+    "src/app/login.tsx",
+    "src/app/register.tsx",
+    "src/app/social-phone.tsx",
+    "src/app/verify-phone.tsx",
+    "src/app/(tabs)/bookings.tsx",
+    "src/app/(tabs)/profile.tsx",
+    "src/app/(tabs)/services.tsx",
+    "src/app/(tabs)/more.tsx",
+    "src/app/messages/[requestId].tsx",
+    "src/app/map.tsx",
+    "src/app/settings.tsx",
+    "src/app/quick-replies.tsx",
+    "src/app/admin.tsx",
+    "src/app/admin-settings.tsx",
+    "src/app/assistant.tsx",
+    "src/app/index.tsx",
+    "src/app/_layout.tsx"
+  ]
+}

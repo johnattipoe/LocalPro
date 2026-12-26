@@ -19,12 +19,32 @@ class PaymentController extends Controller
 
     public function index(Request $request)
     {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,paid,failed'],
+        ]);
+        $search = trim($filters['q'] ?? '');
+
         $payments = Payment::with(['booking.serviceRequest', 'booking.provider.user'])
             ->where('customer_id', $request->user()->id)
-            ->latest()
-            ->paginate(20);
+            ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search) {
+                $term = '%' . $search . '%';
+                $query->where(function ($matches) use ($search, $term) {
+                    if (ctype_digit($search)) {
+                        $matches->where('id', (int) $search);
+                    }
 
-        return view('customer.payments.index', compact('payments'));
+                    $matches->orWhere('provider_reference', 'like', $term)
+                        ->orWhereHas('booking.provider.user', fn ($related) => $related->where('name', 'like', $term))
+                        ->orWhereHas('booking.serviceRequest.category', fn ($related) => $related->where('name', 'like', $term));
+                });
+            })
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('customer.payments.index', compact('payments', 'filters', 'search'));
     }
 
     public function checkout(Request $request, ServiceRequest $serviceRequest)

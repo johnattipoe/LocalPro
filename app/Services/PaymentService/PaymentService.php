@@ -4,6 +4,7 @@ namespace App\Services\PaymentService;
 
 use App\Models\Payment;
 use App\Notifications\PaymentReceiptEmailNotification\PaymentReceiptEmailNotification;
+use App\Services\NotificationService\NotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -11,6 +12,10 @@ use Throwable;
 
 class PaymentService
 {
+    public function __construct(private NotificationService $notifications)
+    {
+    }
+
     public function startCheckout(Payment $payment, string $email, string $callbackUrl, array $metadata): ?string
     {
         $secret = config('services.paystack.secret_key');
@@ -32,6 +37,8 @@ class PaymentService
         } catch (\Throwable $exception) {
             report($exception);
             $payment->update(['status' => 'failed']);
+            $this->notifyCheckoutFailure($payment);
+
             return null;
         }
 
@@ -39,6 +46,8 @@ class PaymentService
         $host = is_string($url) ? parse_url($url, PHP_URL_HOST) : null;
         if (! $response->successful() || ! $response->json('status') || $host !== 'checkout.paystack.com') {
             $payment->update(['status' => 'failed']);
+            $this->notifyCheckoutFailure($payment);
+
             return null;
         }
 
@@ -86,7 +95,27 @@ class PaymentService
         });
 
         if ($paidNow) {
-            $payment->refresh()->load(['customer', 'booking.serviceRequest.category']);
+            $payment->refresh()->load(['customer', 'booking.provider.user', 'booking.serviceRequest.category']);
+            $service = $payment->booking->serviceRequest?->category?->name
+                ?? $payment->booking->provider?->profession
+                ?? 'service';
+            $amount = 'GHS '.number_format((float) $payment->amount, 2);
+
+            $this->notifications->send(
+                $payment->customer,
+                'Payment received',
+                'Your payment of '.$amount.' for your '.$service.' booking was confirmed.',
+                ['in_app', 'push', 'sms'],
+                ['path' => '/payments', 'booking_id' => $payment->booking_id]
+            );
+            $this->notifications->send(
+                $payment->booking->provider->user,
+                'Payment received',
+                'A payment of '.$amount.' for your '.$service.' booking was confirmed.',
+                ['in_app', 'push', 'sms'],
+                ['path' => '/earnings', 'booking_id' => $payment->booking_id]
+            );
+
             try {
                 Notification::send($payment->customer, new PaymentReceiptEmailNotification($payment));
             } catch (Throwable $exception) {
@@ -95,5 +124,21 @@ class PaymentService
         }
 
         return true;
+    }
+
+    private function notifyCheckoutFailure(Payment $payment): void
+    {
+        $payment->loadMissing(['customer', 'booking.provider', 'booking.serviceRequest.category']);
+        $service = $payment->booking->serviceRequest?->category?->name
+            ?? $payment->booking->provider?->profession
+            ?? 'service';
+
+        $this->notifications->send(
+            $payment->customer,
+            'Checkout could not start',
+            'We could not start checkout for your '.$service.' booking. Please try again.',
+            ['in_app', 'push', 'sms'],
+            ['path' => '/payments', 'booking_id' => $payment->booking_id]
+        );
     }
 }

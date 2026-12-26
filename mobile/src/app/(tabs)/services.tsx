@@ -23,6 +23,8 @@ export default function ServicesScreen() {
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [category, setCategory] = useState(initialCategory);
   const [city, setCity] = useState('');
+  const [availabilityOnly, setAvailabilityOnly] = useState(false);
+  const [highRatedOnly, setHighRatedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [savedIds, setSavedIds] = useState<number[]>([]);
   const [savingId, setSavingId] = useState<number | null>(null);
@@ -30,16 +32,16 @@ export default function ServicesScreen() {
   const { token } = useAuth();
   const { config, error: configError } = usePlatformConfig();
   const path = useMemo(() => {
-    const filters = [submittedQuery && `q=${encodeURIComponent(submittedQuery)}`, category && `category=${encodeURIComponent(category)}`, city && `city=${encodeURIComponent(city)}`, `page=${page}`].filter(Boolean).join('&');
+    const filters = [submittedQuery && `q=${encodeURIComponent(submittedQuery)}`, category && `category=${encodeURIComponent(category)}`, city && `city=${encodeURIComponent(city)}`, availabilityOnly && 'availability=accepting', highRatedOnly && 'min_rating=4', `page=${page}`].filter(Boolean).join('&');
     return `/api/mobile/customer/services?${filters}`;
-  }, [submittedQuery, category, city, page]);
+  }, [submittedQuery, category, city, availabilityOnly, highRatedOnly, page]);
   const { data, loading, error, reload } = useApiData<ServiceData>(path);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Initialize saved-provider state from the marketplace API response.
   useEffect(() => { if (data) setSavedIds(data.favorite_provider_ids ?? []); }, [data]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the category passed by the home screen.
   useEffect(() => { setCategory(initialCategory); }, [initialCategory]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset pagination when the search filters change.
-  useEffect(() => { setPage(1); }, [submittedQuery, category, city]);
+  useEffect(() => { setPage(1); }, [submittedQuery, category, city, availabilityOnly, highRatedOnly]);
 
   const toggleFavorite = async (professional: Pro) => {
     if (!token) return;
@@ -61,7 +63,9 @@ export default function ServicesScreen() {
     <SectionHeading title="Area" />
     {configError ? <Text style={styles.notice}>Could not load service areas: {configError}</Text> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{['All areas', ...(config?.cities ?? [])].map((item) => <FilterPill key={item} label={item} selected={(item === 'All areas' && !city) || city === item} onPress={() => setCity(item === 'All areas' || city === item ? '' : item)} />)}</ScrollView>
-    <View style={styles.resultBar}><Text style={styles.resultText}>{data?.pagination.total ?? 0} verified professionals</Text>{submittedQuery || category || city ? <Pressable onPress={() => { setQuery(''); setSubmittedQuery(''); setCategory(''); setCity(''); }}><Text style={styles.clearText}>Clear filters</Text></Pressable> : null}</View>
+    <SectionHeading title="More filters" />
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}><FilterPill label="Accepting requests" selected={availabilityOnly} onPress={() => setAvailabilityOnly(!availabilityOnly)} /><FilterPill label="Rated 4+ stars" selected={highRatedOnly} onPress={() => setHighRatedOnly(!highRatedOnly)} /></ScrollView>
+    <View style={styles.resultBar}><Text style={styles.resultText}>{data?.pagination.total ?? 0} verified professionals</Text>{submittedQuery || category || city || availabilityOnly || highRatedOnly ? <Pressable onPress={() => { setQuery(''); setSubmittedQuery(''); setCategory(''); setCity(''); setAvailabilityOnly(false); setHighRatedOnly(false); }}><Text style={styles.clearText}>Clear filters</Text></Pressable> : null}</View>
     {notice ? <Text style={styles.notice}>{notice}</Text> : null}
     {!loading && !data?.professionals.length ? <EmptyState>No professionals match these filters yet. Try another service or area.</EmptyState> : null}
     {data?.professionals.map((professional) => <ProviderCard key={professional.id} provider={professional} saved={savedIds.includes(professional.id)} onSave={() => { if (savingId !== professional.id) void toggleFavorite(professional); }} onViewProfile={() => router.push({ pathname: '/professional/[providerId]', params: { providerId: String(professional.id) } } as never)} onRequest={() => router.push({ pathname: '/request-to/[providerId]', params: { providerId: String(professional.id), name: professional.name, profession: professional.profession } })} />)}

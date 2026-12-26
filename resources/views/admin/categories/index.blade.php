@@ -20,7 +20,7 @@
         <div class="flash-note admin-flash-error" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    <form class="admin-category-search" method="GET" action="{{ route('admin.categories.index') }}">
+    <form class="admin-search" method="GET" action="{{ route('admin.categories.index') }}">
         <label class="sr-only" for="category-search">Search categories</label>
         <input
             id="category-search"
@@ -30,8 +30,13 @@
             maxlength="100"
             placeholder="Search category, slug, or description"
         >
+        <select name="visibility" aria-label="Filter categories by visibility">
+            <option value="">All categories</option>
+            <option value="active" @selected($visibility === 'active')>Active</option>
+            <option value="hidden" @selected($visibility === 'hidden')>Hidden</option>
+        </select>
         <button class="button" type="submit">Search</button>
-        @if($search !== '')
+        @if($search !== '' || $visibility !== '')
             <a class="button button-secondary" href="{{ route('admin.categories.index') }}">Clear</a>
         @endif
     </form>

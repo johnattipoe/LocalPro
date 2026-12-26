@@ -76,4 +76,20 @@ class ProviderSettingsController extends Controller
 
         return back()->with('password_status', 'Your password has been updated.');
     }
+
+    public function toggleSms(Request $request)
+    {
+        $data = $request->validate([
+            'sms_notifications_enabled' => ['sometimes', 'boolean'],
+        ]);
+        $user = $request->user();
+        $enabled = (bool) ($data['sms_notifications_enabled'] ?? false);
+        $user->forceFill([
+            'sms_notifications_enabled' => $enabled,
+            'sms_consent_at' => $enabled ? now() : null,
+            'sms_consent_source' => $enabled ? 'provider_settings' : null,
+        ])->save();
+
+        return back()->with('status', $user->sms_notifications_enabled ? 'SMS notifications enabled.' : 'SMS notifications disabled.');
+    }
 }

@@ -22,11 +22,11 @@
 
     <nav class="filter-tabs" aria-label="Filter providers by verification status">
         @foreach(['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'all' => 'All providers'] as $key => $label)
-            <a class="{{ $status === $key ? 'selected' : '' }}" href="{{ route('admin.providers.index', ['status' => $key, 'search' => $search]) }}">{{ $label }}</a>
+            <a class="{{ $status === $key ? 'selected' : '' }}" href="{{ route('admin.providers.index', ['status' => $key, 'search' => $search, 'account_status' => $accountStatus]) }}">{{ $label }}</a>
         @endforeach
     </nav>
 
-    <form class="admin-provider-search" method="GET" action="{{ route('admin.providers.index') }}">
+    <form class="admin-search" method="GET" action="{{ route('admin.providers.index') }}">
         <input type="hidden" name="status" value="{{ $status }}">
         <label class="sr-only" for="provider-search">Search providers</label>
         <input
@@ -37,8 +37,13 @@
             maxlength="100"
             placeholder="Search name, email, profession, or location"
         >
+        <select name="account_status" aria-label="Filter providers by account status">
+            <option value="">All account statuses</option>
+            <option value="active" @selected($accountStatus === 'active')>Active accounts</option>
+            <option value="suspended" @selected($accountStatus === 'suspended')>Suspended accounts</option>
+        </select>
         <button class="button" type="submit">Search</button>
-        @if($search !== '')
+        @if($search !== '' || $accountStatus !== '')
             <a class="button button-secondary" href="{{ route('admin.providers.index', ['status' => $status]) }}">Clear</a>
         @endif
     </form>

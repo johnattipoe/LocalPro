@@ -28,8 +28,19 @@
             maxlength="100"
             placeholder="Search name or email"
         >
+        <select name="role" aria-label="Filter users by role">
+            <option value="">All roles</option>
+            @foreach(['customer' => 'Customer', 'provider' => 'Provider', 'admin' => 'Administrator'] as $role => $label)
+                <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <select name="account_status" aria-label="Filter users by account status">
+            <option value="">All account statuses</option>
+            <option value="active" @selected(($filters['account_status'] ?? '') === 'active')>Active</option>
+            <option value="suspended" @selected(($filters['account_status'] ?? '') === 'suspended')>Suspended</option>
+        </select>
         <button class="button" type="submit">Search</button>
-        @if($search !== '')
+        @if($search !== '' || ($filters['role'] ?? '') !== '' || ($filters['account_status'] ?? '') !== '')
             <a class="button button-secondary" href="{{ route('admin.users.index') }}">Clear</a>
         @endif
     </form>

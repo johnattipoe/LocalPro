@@ -3938,3 +3938,16 @@ html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{width:0;hei
     .phone-verify-glow-one { left: -190px; }
     .phone-verify-glow-two { right: -200px; }
 }
+@media (max-width: 560px) {
+    .admin-shell .admin-user-management .admin-search { flex-wrap: wrap; }
+    .admin-shell .admin-user-management .admin-search input { flex: 1 1 100%; width: 100%; }
+    .admin-shell .admin-user-management .admin-search select { flex: 1 1 calc(50% - 5px); width: auto; }
+}
+.cp-list-filter { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 14px; padding: 12px; border: 1px solid #dfe9e8; border-radius: 12px; background: #fff; }
+.cp-list-filter input, .cp-list-filter select { min-width: 0; min-height: 40px; flex: 1 1 190px; padding: 8px 11px; border: 1px solid #dce7e5; border-radius: 8px; background: #fff; color: #234a63; font: 12px var(--sans); }
+.cp-list-filter button, .cp-list-filter a { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid #087c67; border-radius: 8px; background: #087c67; color: #fff; font: 650 11px var(--sans); text-decoration: none; cursor: pointer; }
+.cp-list-filter a { border-color: #dce7e5; background: #fff; color: #456b80; }
+@media (max-width: 600px) {
+    .cp-list-filter { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .cp-list-filter input, .cp-list-filter select, .cp-list-filter button, .cp-list-filter a { width: 100%; }
+}

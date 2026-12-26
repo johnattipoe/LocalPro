@@ -42,7 +42,11 @@ class ChatController extends Controller
             $request = Http::timeout(25);
             $caBundle = config('services.gemini.ca_bundle');
             if (is_string($caBundle) && $caBundle !== '') {
-                $request = $request->withOptions(['verify' => $caBundle]);
+                if (is_file($caBundle) && is_readable($caBundle)) {
+                    $request = $request->withOptions(['verify' => $caBundle]);
+                } else {
+                    Log::warning('Gemini CA bundle is configured but not readable; using the system certificate store.');
+                }
             }
 
             $upstream = $request

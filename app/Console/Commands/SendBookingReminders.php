@@ -40,7 +40,12 @@ class SendBookingReminders extends Command
             $this->notifications->send(
                 $booking->customer,
                 'Upcoming booking reminder',
-                'You have a booking for '.($booking->serviceRequest?->category?->name ?? 'a service').' on '.$booking->scheduled_at->format('M j, Y · g:i A').'.'
+                'You have a booking for '.($booking->serviceRequest?->category?->name ?? 'a service').' on '.$booking->scheduled_at->format('M j, Y · g:i A').'.',
+                ['in_app', 'push', 'sms']
+            );
+            $this->notifications->sendSms(
+                $booking->provider->user,
+                'Booking reminder: Your '.($booking->serviceRequest?->category?->name ?? 'service').' appointment is on '.$booking->scheduled_at->format('M j, Y g:i A').'.'
             );
 
             foreach ([$booking->customer, $booking->provider->user] as $recipient) {

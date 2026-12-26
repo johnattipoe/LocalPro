@@ -37,7 +37,7 @@ class BookingService
                 $lockedRequest->customer,
                 'Request '.$status,
                 $provider->name.' marked your request as '.$status.'.',
-                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
+                ['in_app', 'push', 'sms'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
             );
 
             if ($status === 'completed' && $booking->isRecurring()) {
@@ -71,7 +71,7 @@ class BookingService
                 $lockedRequest->customer,
                 'Booking details updated',
                 $provider->name.' updated the quote or schedule for your accepted request.',
-                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
+                ['in_app', 'push', 'sms'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
             );
         });
 
@@ -98,12 +98,18 @@ class BookingService
             $lockedRequest->update(['status' => 'cancelled']);
             $booking->update(['status' => 'cancelled']);
 
-            $lockedRequest->loadMissing('provider.user');
+            $lockedRequest->loadMissing(['customer', 'provider.user', 'category']);
             $this->notifications->send(
                 $lockedRequest->provider->user,
                 'Service request cancelled',
                 $customer->name.' cancelled their service request.',
-                ['in_app', 'push'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
+                ['in_app', 'push', 'sms'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
+            );
+            $this->notifications->send(
+                $lockedRequest->customer,
+                'Booking cancelled',
+                'Your '.($lockedRequest->category?->name ?? 'service').' request was cancelled.',
+                ['in_app', 'push', 'sms'], ['path' => '/requests', 'request_id' => $lockedRequest->id]
             );
         });
 

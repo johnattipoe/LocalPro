@@ -43,7 +43,7 @@ export default function VerifyPhoneScreen() {
       const response = await verifyPhone(challengeToken, code);
       setMessage(response.message);
       if ('token' in response) {
-        router.replace(response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/account' : '/(tabs)/home');
+        router.replace((response.user.role === 'provider' ? '/(tabs)/provider' : response.user.role === 'admin' ? '/admin' : '/(tabs)/home') as never);
       } else {
         setTimeout(() => router.back(), 700);
       }
